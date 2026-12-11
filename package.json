@@ -3,7 +3,8 @@
   "private": true,
   "workspaces": [
     "shared",
-    "fixtures"
+    "fixtures",
+    "web"
   ],
   "scripts": {
     "test": "npm test --workspaces --if-present"
