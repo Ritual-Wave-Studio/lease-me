@@ -141,6 +141,8 @@ test("si el servicio falla, la tool devuelve un error declarado y no rompe el se
   const res = await llamar(crearServidorMcp(servicio, gasto(10)), "expediente", { mission_id: "m1" });
   assert.equal(res.isError, true);
   assert.equal(res.structuredContent.error.codigo, "servicio");
+  // El detalle interno no sale al cliente (Kerckhoffs EA-169).
+  assert.doesNotMatch(JSON.stringify(res), /se cayó la base/);
 });
 
 test("una tool desconocida responde error JSON-RPC", async () => {

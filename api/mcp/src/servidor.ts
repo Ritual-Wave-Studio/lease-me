@@ -74,7 +74,10 @@ function herramienta<S extends z.ZodType>(
       try {
         return await fn(p.data, ctx);
       } catch (e) {
-        return mal(e instanceof ErrorDeclarado ? e : new ErrorDeclarado("servicio", e instanceof Error ? e.message : String(e)));
+        if (e instanceof ErrorDeclarado) return mal(e);
+        // El detalle interno va al log del servidor, nunca al cliente.
+        console.error(`[mcp] ${name}:`, e);
+        return mal(new ErrorDeclarado("servicio", "El servicio de la misión falló. Intenta de nuevo en un momento."));
       }
     },
   };
