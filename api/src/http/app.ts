@@ -28,7 +28,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   const replayMaxGapMs = deps.replayMaxGapMs ?? 1500;
   const missionDeps: MissionDeps = { ...deps, log: deps.log ?? ((error) => app.log.error(error)) };
 
-  app.register(cors, { origin: deps.corsOrigin ?? true, methods: ["GET", "POST", "OPTIONS"] });
+  app.register(cors, { origin: deps.corsOrigin ?? true, methods: ["GET", "POST", "OPTIONS"], allowedHeaders: ["Content-Type", "Idempotency-Key"] });
 
   app.setErrorHandler((error, _request, reply) => {
     const status = (error as { statusCode?: number }).statusCode;
@@ -53,7 +53,14 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     return deps.zones.zones(parseAnchors(body.anchors), idealMin, maxMin);
   });
 
+  // Un reintento con la misma llave (cabecera Idempotency-Key) devuelve la misión ya lanzada.
+  const launched = new Map<string, string>();
+
   app.post("/missions", async (request, reply) => {
+    const header = request.headers["idempotency-key"];
+    const key = typeof header === "string" && header.length > 0 && header.length <= 100 ? header : null;
+    const known = key ? launched.get(key) : undefined;
+    if (known && store.has(known)) return { missionId: known };
     const body = parseBody(request.body);
     const record = {
       missionId: randomUUID(),
@@ -64,6 +71,10 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       return reply.code(429).send({ error: "Hay demasiadas misiones en curso. Intenta en un momento." });
     }
     store.create(record);
+    if (key) {
+      launched.set(key, record.missionId);
+      if (launched.size > 500) launched.delete(launched.keys().next().value!);
+    }
     void runMission(missionDeps, record); // nunca lanza: los fallos terminan como evento de error
     return { missionId: record.missionId };
   });
@@ -74,7 +85,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   });
 
   /** Abre un SSE. Devuelve cómo escribir un evento y cómo saber si el cliente sigue ahí. */
-  function openStream(request: FastifyRequest, reply: FastifyReply) {
+  function openStream(reply: FastifyReply) {
     const raw = reply.raw;
     let open = true;
     const cleanups: (() => void)[] = [];
@@ -119,13 +130,13 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.get("/missions/:id/events", (request: MissionRequest, reply) => {
     const { id } = request.params;
     if (!store.has(id)) return reply.code(404).send({ error: "No existe esa misión" });
-    openStream(request, reply).follow(id);
+    openStream(reply).follow(id);
   });
 
   app.get("/missions/:id/replay", async (request: MissionRequest, reply) => {
     const { id } = request.params;
     if (!store.has(id)) return reply.code(404).send({ error: "No existe esa misión" });
-    const stream = openStream(request, reply);
+    const stream = openStream(reply);
     let previousAt = 0;
     for (const event of store.events(id)) {
       const gap = Math.min(replayMaxGapMs, Math.max(0, event.at - previousAt));

@@ -29,6 +29,7 @@ import { verify } from "./verify";
 
 const RETURN_DEPART_AT = "18:30";
 const DEFAULT_MAX_CANDIDATES = 24;
+const DEFAULT_TIMEOUT_MS = 120_000;
 
 export interface MissionDeps {
   store: MissionStore;
@@ -42,6 +43,8 @@ export interface MissionDeps {
   log?: (error: unknown) => void;
   /** Tope de anuncios a los que se les miden trayectos. */
   maxCandidates?: number;
+  /** Plazo de toda la misión. Al vencer termina en error. */
+  timeoutMs?: number;
 }
 
 type EventBody = MissionEvent extends infer E
@@ -99,10 +102,16 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
   const startedAt = now();
   let seq = 0;
 
+  let ended = false;
+  const append = (body: EventBody) => {
+    seq += 1;
+    if (body.type === "mission_done" || body.type === "mission_error") ended = true;
+    store.append({ missionId, seq, at: Math.max(0, now() - startedAt), ...body } as MissionEvent);
+  };
   const emit = async (body: EventBody) => {
     await deps.pace?.();
-    seq += 1;
-    store.append({ missionId, seq, at: Math.max(0, now() - startedAt), ...body } as MissionEvent);
+    if (ended) throw new Error("La misión ya terminó"); // venció el plazo: se abandona el trabajo
+    append(body);
   };
   const status = (agent: AgentId, s: "working" | "done", count: number, note?: string) =>
     emit({ agent, type: "agent_status", payload: { status: s, count, ...(note ? { note } : {}) } });
@@ -114,7 +123,7 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
     });
 
   let discardedCount = 0;
-  try {
+  const work = async () => {
     // Orquestador: qué colonias tocan las zonas.
     const zones = await deps.zones.zones(anchors, criteria.idealMin, criteria.maxMin);
     const colonias = source
@@ -241,16 +250,34 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
     const gold = cards.filter((c) => c.zone === "gold").length;
     await status("curator", "done", cards.length, `${plural(cards.length, "carta lista", "cartas listas")}: ${gold} en zona dorada y ${cards.length - gold} en zona azul.`);
     await emit({ agent: "curator", type: "mission_done", payload: { cards: cards.length, discarded: discardedCount } });
-  } catch (error) {
-    deps.log?.(error);
+  };
+
+  // Si algo falla o se cuelga, la misión termina en error: nunca se queda "en curso".
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<"timeout">((resolve) => {
+    timer = setTimeout(resolve, deps.timeoutMs ?? DEFAULT_TIMEOUT_MS, "timeout");
+  });
+  const outcome = await Promise.race([
+    work().then(
+      () => "ok" as const,
+      (error) => {
+        if (!ended) deps.log?.(error);
+        return "failed" as const;
+      },
+    ),
+    deadline,
+  ]);
+  clearTimeout(timer);
+  if (outcome === "timeout") deps.log?.(new Error(`La misión ${missionId} pasó del plazo`));
+  if (!ended) {
     try {
-      await emit({
+      append({
         agent: "orchestrator",
         type: "mission_error",
         payload: { message: "La misión no pudo terminar. Intenta de nuevo." },
       });
-    } catch (inner) {
-      deps.log?.(inner);
+    } catch (error) {
+      deps.log?.(error);
     }
   }
 }

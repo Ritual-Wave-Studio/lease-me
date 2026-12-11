@@ -131,6 +131,20 @@ describe("POST /missions", () => {
     expect(JSON.stringify(seen)).not.toMatch(/extra|admin/);
   });
 
+  it("con la misma llave de idempotencia no lanza otra misión", async () => {
+    const { base, post } = await start();
+    const send = (key: string) =>
+      fetch(`${base}/missions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+        body: JSON.stringify({ anchors, criteria }),
+      }).then((r) => r.json() as Promise<{ missionId: string }>);
+    const first = await send("k-1");
+    expect((await send("k-1")).missionId).toBe(first.missionId);
+    expect((await send("k-2")).missionId).not.toBe(first.missionId);
+    expect((await (await post("/missions", { anchors, criteria })).json() as { missionId: string }).missionId).not.toBe(first.missionId);
+  });
+
   it("con demasiadas misiones en curso responde 429", async () => {
     const g = gate();
     const { post } = await start({ pace: g.pace, maxRunning: 1 });

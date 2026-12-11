@@ -225,4 +225,23 @@ describe("runMission", () => {
     const events = await run();
     expect(waits).toBe(events.length);
   });
+
+  it("si una dependencia se cuelga, la misión termina en error al vencer el plazo y ya no emite más", async () => {
+    let release: (v: SourceListing[]) => void = () => {};
+    const { run, store } = setup([], {
+      source: {
+        label: "colgado",
+        colonias: () => [NARVARTE],
+        search: () => new Promise<SourceListing[]>((r) => (release = r)),
+      },
+      timeoutMs: 30,
+    });
+    const events = await run();
+    expect(events.at(-1)).toMatchObject({ type: "mission_error" });
+    expect(store.result("m1")!.status).toBe("error");
+    release([sample()]);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(store.events("m1").at(-1)!.type).toBe("mission_error");
+    expect(store.events("m1").filter((e) => e.type === "mission_error")).toHaveLength(1);
+  });
 });
