@@ -1026,7 +1026,8 @@ a.btn--violet {
 .auth__card button { padding: 12px; border: var(--border); border-radius: 10px; background: var(--violet); color: #fff; font: inherit; font-weight: 700; cursor: pointer; box-shadow: var(--shadow); }
 .auth__card button:disabled { opacity: 0.6; cursor: wait; }
 .auth__error { margin: 0; color: var(--danger); font-weight: 600; }
-.auth__logout { position: fixed; right: 16px; bottom: 16px; z-index: 50; padding: 8px 14px; border: var(--border); border-radius: 10px; background: var(--surface); font: inherit; cursor: pointer; }
+/* Arriba, en la barra, a la izquierda del botón de idioma (abajo se encimaba con Continuar). */
+.auth__logout { position: fixed; top: calc(var(--topbar-h) / 2); transform: translateY(-50%); right: 88px; z-index: 50; padding: 8px 14px; border: var(--border); border-radius: 10px; background: var(--surface); font: inherit; cursor: pointer; }
 
 /* Buscar lugar por nombre */
 .place-search { display: grid; gap: 6px; margin: 8px 0; }
