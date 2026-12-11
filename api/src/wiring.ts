@@ -15,9 +15,10 @@ import { nominatimGeocoder } from "./adapters/nominatimGeocoder";
 import { supabaseAuth } from "./adapters/supabaseAuth";
 import { supabaseCache } from "./adapters/supabaseCache";
 import { rentedListings } from "./adapters/rentedListings";
+import { memoryArchive, supabaseArchive } from "./adapters/listingArchive";
 import { gastoDiario } from "./mcp/servicio";
 import { cardDetails, type CardDetails } from "./mission/detail";
-import type { ListingSource, PoiProvider, RentedListings, SafetyProvider, RouteProvider, Verifier, ZoneProvider } from "./ports";
+import type { ListingArchive, ListingSource, PoiProvider, RentedListings, SafetyProvider, RouteProvider, Verifier, ZoneProvider } from "./ports";
 
 type Env = Record<string, string | undefined>;
 
@@ -32,6 +33,7 @@ export function listingAgents(env: Env): {
   detailsOnDemand?: boolean;
   details?: CardDetails;
   rented?: RentedListings;
+  archive?: ListingArchive;
 } {
   const catalog = catalogSource();
   const timeout = Number(env.MISSION_TIMEOUT_MS);
@@ -50,6 +52,9 @@ export function listingAgents(env: Env): {
   const persisted =
     env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY ? supabaseCache({ url: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_KEY }) : undefined;
   const store = persisted ?? memoryCache();
+  // Cada anuncio encontrado queda como fila: sirve para saltar colonias sin nada en el presupuesto.
+  const archive =
+    env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY ? supabaseArchive({ url: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_KEY }) : memoryArchive();
   const jacobs = cached
     ? cachedJacobs(client, { cache: store, ttlMs: days * 86_400_000, readTtlMs: readDays * 86_400_000, log: (m) => console.warn(m) })
     : client;
@@ -69,7 +74,7 @@ export function listingAgents(env: Env): {
     : agents.source;
   // La página de cada anuncio (lo caro) se lee al abrir la carta, salvo DETAILS=mission.
   const detailsOnDemand = env.DETAILS !== "mission";
-  return { ...agents, source, timeoutMs: timeout > 0 ? timeout : 480_000, detailsOnDemand, details: cardDetails(), rented: rentedListings(store) };
+  return { ...agents, source, timeoutMs: timeout > 0 ? timeout : 480_000, detailsOnDemand, details: cardDetails(), rented: rentedListings(store), archive };
 }
 
 /** Conector MCP: solo con LEASEME_MCP_TOKENS (separados por coma). Tope diario en LEASEME_TOPE_DIARIO_USD, 25 por omisión. */

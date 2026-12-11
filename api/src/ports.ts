@@ -95,6 +95,16 @@ export interface SafetyProvider {
 }
 
 /** Anuncios marcados como "ya se rentó". */
+/**
+ * Archivo de anuncios: cada anuncio que se encuentra queda como fila (colonia, precio, m², etc.).
+ * Sirve para saber qué colonias no tienen nada en el presupuesto y como base para consultas.
+ */
+export interface ListingArchive {
+  record(items: SourceListing[], colonia: Colonia): Promise<void>;
+  /** Por colonia, el precio más barato visto (renta más mantenimiento) y cuántos anuncios en los últimos días. */
+  priceFloor(colonias: Colonia[]): Promise<({ min: number; count: number } | null)[]>;
+}
+
 export interface RentedListings {
   mark(listingId: string): Promise<void>;
   /** Cuáles de estos ya se rentaron. */

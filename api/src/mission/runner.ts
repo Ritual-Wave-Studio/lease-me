@@ -28,6 +28,7 @@ import type {
   SafetyProvider,
   ZoneProvider,
   RentedListings,
+  ListingArchive,
 } from "../ports";
 import { buildCard, chipFacts, CHIP_LABEL } from "./card";
 import { verify } from "./verify";
@@ -36,6 +37,8 @@ const RETURN_DEPART_AT = "18:30";
 const DEFAULT_MAX_CANDIDATES = 150;
 /** Si lo guardado da al menos esto, no se buscan colonias nuevas (salvo "buscar otras"). */
 const ENOUGH_FROM_CACHE = 20;
+/** Con al menos tantos anuncios vistos y ninguno en el presupuesto, la colonia no se vuelve a buscar. */
+const MIN_SEEN_TO_SKIP = 5;
 /** Cuántas colonias de la zona se revisan en el caché. */
 const MAX_CACHE_CHECK = 80;
 /** Pasado este número de eventos ya no se espera entre uno y otro: con 100 cartas sería eterno. */
@@ -54,6 +57,8 @@ export interface MissionDeps {
   safety?: SafetyProvider;
   /** Verificador a usar. Sin uno, las reglas locales de duplicados y sospechosos. */
   verifier?: Verifier;
+  /** Archivo de anuncios por colonia: se guarda lo encontrado y se saltan colonias sin nada en el presupuesto. */
+  archive?: ListingArchive;
   now?: () => number;
   /** Pausa antes de cada evento, para que la misión se pueda seguir en pantalla. */
   pace?: () => Promise<void>;
@@ -172,7 +177,22 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
       }
     }
     const cachedColonias = checked.filter((_, i) => cachedFlags[i]);
-    const freshColonias = ordered.filter((c) => !cachedColonias.includes(c)).slice(0, limit);
+    // Colonias donde ya se vieron varios anuncios y ninguno entra en el presupuesto: no se paga por buscarlas.
+    let pricey = new Set<Colonia>();
+    const notCached = ordered.filter((c) => !cachedColonias.includes(c));
+    if (deps.archive) {
+      const pool = notCached.slice(0, MAX_CACHE_CHECK);
+      try {
+        const floors = await deps.archive.priceFloor(pool);
+        pricey = new Set(pool.filter((_, i) => {
+          const f = floors[i];
+          return f !== null && f !== undefined && f.count >= MIN_SEEN_TO_SKIP && f.min > criteria.maxPrice;
+        }));
+      } catch (error) {
+        deps.log?.(error);
+      }
+    }
+    const freshColonias = notCached.filter((c) => !pricey.has(c)).slice(0, limit);
     const colonias = source.cachedAmong ? [...cachedColonias, ...freshColonias] : ordered.slice(0, limit);
     await emit({ agent: "orchestrator", type: "mission_started", payload: { colonias: colonias.map((c) => c.name) } });
     if (colonias.length === 0) {
@@ -181,6 +201,11 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
       return;
     }
     await status("orchestrator", "done", colonias.length, `Armé el plan: ${plural(colonias.length, "colonia", "colonias")} entre tu zona dorada y tu zona azul.`);
+    if (pricey.size > 0) {
+      const names = [...pricey].map((c) => c.name);
+      const shown = names.slice(0, 5).join(", ") + (names.length > 5 ? ` y ${names.length - 5} más` : "");
+      await status("orchestrator", "done", colonias.length, `No busco en ${shown}: ahí no he visto nada dentro de tu presupuesto.`);
+    }
 
     // Explorador: lee todo lo de cada colonia y se queda con lo que cumple lo básico.
     await status("explorer", "working", 0, `Buscando en ${plural(colonias.length, "colonia", "colonias")}. Fuente: ${source.label}.`);
@@ -192,8 +217,14 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
       item.listing.baths >= criteria.baths &&
       item.listing.m2 >= criteria.minM2 &&
       comparablePrice(item.listing) <= criteria.maxPrice;
+    const searchOne = async (colonia: Colonia) => {
+      const group = await source.search(colonia, criteria);
+      // Todo lo encontrado queda en el archivo; si falla, la misión sigue.
+      if (deps.archive && group.length > 0) await deps.archive.record(group, colonia).catch((error) => deps.log?.(error));
+      return group;
+    };
     const searchAll = async (list: Colonia[]) =>
-      (await Promise.all(list.map((colonia) => source.search(colonia, criteria)))).map((group) =>
+      (await Promise.all(list.map(searchOne))).map((group) =>
         group.filter((item) => !seen.has(item.listing.id) && seen.add(item.listing.id)),
       );
     let byColonia = await searchAll(source.cachedAmong ? cachedColonias : colonias);

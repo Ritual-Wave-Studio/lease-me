@@ -33,6 +33,11 @@ describe("listingAgents", () => {
     expect(persisted.source.label).toMatch(/caché de 4 días en Supabase/);
   });
 
+  it("con Jacobs guarda cada anuncio en el archivo por colonia; con la muestra no", () => {
+    expect(listingAgents({}).archive).toBeUndefined();
+    expect(listingAgents({ JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t" }).archive).toBeDefined();
+  });
+
   it("siempre hay dónde marcar anuncios rentados, también con la muestra", async () => {
     const r = listingAgents({}).rented!;
     await r.mark("x");

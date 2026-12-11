@@ -4,7 +4,7 @@ import { memoryStore } from "../src/adapters/memoryStore";
 import { circle } from "../src/geo";
 import { cardDetails, readCardDetail } from "../src/mission/detail";
 import { runMission, type MissionDeps } from "../src/mission/runner";
-import type { Colonia, RouteQuery, SourceListing } from "../src/ports";
+import type { Colonia, ListingArchive, RouteQuery, SourceListing } from "../src/ports";
 import { anchors, criteria, sample } from "./helpers";
 
 const NARVARTE: Colonia = { name: "Narvarte Poniente", alcaldia: "Benito Juárez", lat: 19.39, lng: -99.16 };
@@ -371,7 +371,7 @@ describe("runMission", () => {
     const A: Colonia = { ...NARVARTE, name: "A" };
     const B: Colonia = { ...NARVARTE, name: "B", lng: -99.161 };
     const C: Colonia = { ...NARVARTE, name: "C", lng: -99.159 };
-    function cachedSetup(perColonia: Record<string, number>, cached: string[], crit = criteria) {
+    function cachedSetup(perColonia: Record<string, number>, cached: string[], crit = criteria, over: Partial<MissionDeps> = {}) {
       const searched: string[] = [];
       const store = memoryStore();
       const deps: MissionDeps = {
@@ -389,6 +389,7 @@ describe("runMission", () => {
         routes: { label: "fijo", route: async (q) => (q.mode === "car" ? { minutes: carMinutes(q), freeFlowMinutes: 20 } : { minutes: 12 }) },
         pois: { label: "fijo", near: async (points) => points.map(() => [poi]) },
         zones: { zones: async () => zones },
+        ...over,
       };
       const record = { missionId: "c1", anchors, criteria: crit };
       store.create(record);
@@ -400,6 +401,37 @@ describe("runMission", () => {
       const events = await run();
       expect(searched.sort()).toEqual(["A", "B"]);
       expect(ofType(events, "card_ready")).toHaveLength(30);
+    });
+
+    it("no busca colonias nuevas donde ya se vio que nada entra en el presupuesto", async () => {
+      const archive: ListingArchive = {
+        record: async () => {},
+        priceFloor: async (list) => list.map((c) => (c.name === "B" ? { min: criteria.maxPrice + 5000, count: 10 } : null)),
+      };
+      const { run, searched } = cachedSetup({ A: 5, B: 5, C: 5 }, ["A"], criteria, { archive });
+      const events = await run();
+      expect(searched).toEqual(["A", "C"]);
+      expect(ofType(events, "agent_status").some((e) => /B/.test(e.payload.note ?? "") && /presupuesto/.test(e.payload.note ?? ""))).toBe(true);
+    });
+
+    it("con pocos anuncios vistos, o si el archivo falla, la colonia sí se busca", async () => {
+      const few: ListingArchive = { record: async () => {}, priceFloor: async (list) => list.map(() => ({ min: 1e6, count: 2 })) };
+      expect((await (async () => { const s = cachedSetup({ A: 5, B: 5 }, ["A"], criteria, { archive: few }); await s.run(); return s.searched; })())).toEqual(["A", "B"]);
+      const broken: ListingArchive = { record: async () => { throw new Error("x"); }, priceFloor: async () => { throw new Error("x"); } };
+      const s2 = cachedSetup({ A: 5, B: 5 }, ["A"], criteria, { archive: broken, log: () => {} });
+      await s2.run();
+      expect(s2.searched).toEqual(["A", "B"]);
+    });
+
+    it("guarda en el archivo cada anuncio que encuentra, con su colonia", async () => {
+      const saved: [string, string[]][] = [];
+      const archive: ListingArchive = {
+        record: async (items, colonia) => void saved.push([colonia.name, items.map((i) => i.listing.id)]),
+        priceFloor: async (list) => list.map(() => null),
+      };
+      const { run } = cachedSetup({ A: 2, B: 1 }, ["A"], criteria, { archive });
+      await run();
+      expect(saved).toEqual([["A", ["A-0", "A-1"]], ["B", ["B-0"]]]);
     });
 
     it("si lo guardado no alcanza, busca además colonias nuevas hasta el tope", async () => {
