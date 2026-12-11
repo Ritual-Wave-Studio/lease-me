@@ -5,7 +5,8 @@
     "shared",
     "fixtures",
     "web",
-    "api"
+    "api",
+    "api/agents"
   ],
   "scripts": {
     "test": "npm test --workspaces --if-present"
