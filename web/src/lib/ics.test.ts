@@ -19,7 +19,7 @@ describe("buildIcs", () => {
     expect(ics).toContain("DTEND:20261212T164500Z");
   });
   it("escapa comas, punto y coma y saltos de línea", () => {
-    expect(ics).toContain("SUMMARY:Visita: Depa\\, luminoso\; dos recámaras");
+    expect(ics).toContain("SUMMARY:Visita: Depa\\, luminoso\\; dos recámaras");
     expect(ics).toContain("LOCATION:Del Valle\\nCDMX");
   });
   it("cada evento lleva UID distinto", () => {
