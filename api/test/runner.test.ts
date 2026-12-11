@@ -291,6 +291,33 @@ describe("runMission", () => {
     expect(ofType(events, "mission_started")[0].payload.colonias).toEqual([NARVARTE.name]);
   });
 
+  it("reparte el tope de colonias entre la zona dorada y la azul, primero las de más prioridad", async () => {
+    const G1: Colonia = { name: "Dorada chica", alcaldia: "BJ", lat: 19.39, lng: -99.16, priority: 1 };
+    const G2: Colonia = { name: "Dorada grande", alcaldia: "BJ", lat: 19.391, lng: -99.16, priority: 5 };
+    const B1: Colonia = { name: "Azul chica", alcaldia: "BJ", lat: 19.41, lng: -99.16, priority: 1 };
+    const B2: Colonia = { name: "Azul grande", alcaldia: "BJ", lat: 19.412, lng: -99.16, priority: 9 };
+    const { run } = setup([], {
+      source: { label: "reparto", maxColonias: 2, colonias: () => [G1, G2, B1, B2], search: async () => [] },
+    });
+    const events = await run();
+    expect(ofType(events, "mission_started")[0].payload.colonias).toEqual(["Dorada grande", "Azul grande"]);
+  });
+
+  it("se queda con las mejores cartas de cada zona hasta el tope por zona", async () => {
+    const listings = [
+      ...[16000, 17000, 18000].map((price) => sample({ price, lat: 19.39 })),
+      ...[16000, 17000, 18000].map((price) => sample({ price, lat: 19.4 })),
+    ];
+    const all = ofType(await setup(listings, { maxPerZone: 10 }).run(), "card_ready").map((e) => e.payload.card);
+    const best = (zone: string) =>
+      all.filter((c) => c.zone === zone).sort((a, b) => b.match - a.match).slice(0, 2).map((c) => c.listing.id).sort();
+    expect(all.filter((c) => c.zone === "blue")).toHaveLength(3);
+
+    const kept = ofType(await setup(listings, { maxPerZone: 2 }).run(), "card_ready").map((e) => e.payload.card);
+    expect(kept.filter((c) => c.zone === "gold").map((c) => c.listing.id).sort()).toEqual(best("gold"));
+    expect(kept.filter((c) => c.zone === "blue").map((c) => c.listing.id).sort()).toEqual(best("blue"));
+  });
+
   it("el lector completa solo los candidatos y la carta sale con lo completado", async () => {
     const cheap = sample({ title: "Sin depósito" });
     const pricey = sample({ price: 90000 });

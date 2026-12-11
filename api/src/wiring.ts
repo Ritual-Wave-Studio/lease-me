@@ -6,7 +6,8 @@ import { estimateRoutes } from "./adapters/estimateRoutes";
 import { mapboxRoutes, mapboxZones } from "./adapters/mapbox";
 import { mapboxPois } from "./adapters/mapboxPois";
 import { overpassPois } from "./adapters/overpassPois";
-import { safetyIndex } from "./adapters/safetyIndex";
+import { loadSafety, safetyIndex } from "./adapters/safetyIndex";
+import { coloniasCdmx } from "./adapters/coloniasCdmx";
 import { jacobsAgents } from "./adapters/jacobsAgents";
 import { nominatimGeocoder } from "./adapters/nominatimGeocoder";
 import { supabaseAuth } from "./adapters/supabaseAuth";
@@ -28,12 +29,14 @@ export function listingAgents(env: Env): { source: ListingSource; verifier?: Ver
   const jacobs = crearClienteJacobs({ url: env.JACOBS_MCP_URL, token: env.JACOBS_MCP_TOKEN });
   const agents = jacobsAgents({
     jacobs,
-    colonias: catalog.colonias(),
+    // Toda la CDMX, con las del catálogo primero; 10 por misión, mitad dorada y mitad azul.
+    colonias: coloniasCdmx(loadSafety(), catalog.colonias()),
+    maxColonias: 10,
     facebook: env.LISTINGS_FACEBOOK === "1",
     ...(env.GEOCODER === "none" ? {} : { geocoder: nominatimGeocoder() }),
   });
-  // Leer portales en vivo tarda: Lamudi llega a 40 s por consulta.
-  return { ...agents, timeoutMs: timeout > 0 ? timeout : 300_000 };
+  // Leer portales en vivo tarda (Lamudi llega a 40 s por consulta) y una misión revisa hasta 60 anuncios.
+  return { ...agents, timeoutMs: timeout > 0 ? timeout : 480_000 };
 }
 
 /** Conector MCP: solo con LEASEME_MCP_TOKENS (separados por coma). Tope diario en LEASEME_TOPE_DIARIO_USD, 25 por omisión. */
