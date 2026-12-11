@@ -7,7 +7,7 @@ import { Lugares } from "./Lugares";
 
 vi.mock("../components/MapView", () => ({
   MapView: (props: MapViewProps) => (
-    <div data-testid="map" data-pins={JSON.stringify(props.pins)} data-show-blue={String(props.showBlue)}>
+    <div data-testid="map" data-pins={JSON.stringify(props.pins)} data-show-blue={String(props.showBlue)} data-focus={JSON.stringify(props.focus ?? null)}>
       <button onClick={() => props.onMapClick?.({ lat: 19.4, lng: -99.16 })}>clic en mapa</button>
     </div>
   ),
@@ -188,5 +188,50 @@ describe("Lugares", () => {
     await settle();
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     expect(screen.getByTestId("step")).toHaveTextContent("ficha");
+  });
+
+  describe("buscar un lugar por nombre", () => {
+    const torre = { name: "Torre Reforma", address: "Paseo de la Reforma 483, CDMX", lat: 19.4235, lng: -99.1756 };
+
+    it("escribir el nombre muestra opciones y elegir una pone el ancla ahí, con su nombre", async () => {
+      const search = vi.fn(async () => [torre]);
+      renderWithStore(<Lugares client={fakeClient()} placeSearch={search} />);
+      fireEvent.change(screen.getByLabelText("Buscar lugar"), { target: { value: "torre ref" } });
+      await settle();
+      expect(search).toHaveBeenCalledWith("torre ref");
+      fireEvent.click(screen.getByRole("option", { name: /Torre Reforma/ }));
+
+      expect(screen.getByLabelText("Nombre del lugar")).toHaveValue("Torre Reforma");
+      const focus = JSON.parse(screen.getByTestId("map").dataset.focus!);
+      expect(focus).toMatchObject({ lat: 19.4235, lng: -99.1756 });
+      fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+      await settle();
+      expect(readState().anchors[0]).toMatchObject({ label: "Torre Reforma", lat: 19.4235, lng: -99.1756 });
+    });
+
+    it("no busca con cada tecla: espera a que dejes de escribir", async () => {
+      const search = vi.fn(async () => [torre]);
+      renderWithStore(<Lugares client={fakeClient()} placeSearch={search} />);
+      const box = screen.getByLabelText("Buscar lugar");
+      fireEvent.change(box, { target: { value: "tor" } });
+      fireEvent.change(box, { target: { value: "torr" } });
+      fireEvent.change(box, { target: { value: "torre" } });
+      await settle();
+      expect(search).toHaveBeenCalledTimes(1);
+      expect(search).toHaveBeenCalledWith("torre");
+    });
+
+    it("si la búsqueda falla lo dice y deja usar el mapa", async () => {
+      const search = vi.fn(async () => { throw new Error("No se pudo buscar el lugar"); });
+      renderWithStore(<Lugares client={fakeClient()} placeSearch={search} />);
+      fireEvent.change(screen.getByLabelText("Buscar lugar"), { target: { value: "torre" } });
+      await settle();
+      expect(screen.getByText(/No se pudo buscar el lugar/)).toBeInTheDocument();
+    });
+
+    it("sin búsqueda configurada no muestra la caja", () => {
+      renderWithStore(<Lugares client={fakeClient()} />);
+      expect(screen.queryByLabelText("Buscar lugar")).not.toBeInTheDocument();
+    });
   });
 });

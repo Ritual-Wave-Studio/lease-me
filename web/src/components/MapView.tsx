@@ -122,7 +122,8 @@ export function MapView(props: MapViewProps) {
             style: CONFIG.style === "blank" ? BLANK_STYLE : CONFIG.style,
             center: CDMX,
             zoom: 11,
-            attributionControl: CONFIG.provider === "mapbox" ? undefined : { compact: true },
+            // Mapbox pide su atribución visible: se pide explícita para no depender de su valor por omisión.
+            attributionControl: (CONFIG.provider === "mapbox" ? true : { compact: true }) as maplibregl.MapOptions["attributionControl"],
           });
         } catch {
           // Sin WebGL no hay mapa, pero el panel lateral sigue funcionando.
