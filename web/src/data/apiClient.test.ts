@@ -120,3 +120,32 @@ describe("apiClient", () => {
     expect(errors).toEqual([]);
   });
 });
+
+describe("apiClient: plazos", () => {
+  const fetchMock = vi.fn<typeof fetch>();
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("cada petición lleva un plazo para no esperar para siempre", async () => {
+    fetchMock.mockResolvedValue(json({ missionId: "m1" }));
+    await createApiClient("https://api.test").startMission(anchors, criteria);
+    expect(fetchMock.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("si la API no contesta a tiempo, falla con un mensaje claro", async () => {
+    fetchMock.mockRejectedValue(new DOMException("The operation timed out.", "TimeoutError"));
+    await expect(createApiClient("https://api.test").getZones(anchors, 30, 45)).rejects.toThrow(
+      "La API no respondió a tiempo",
+    );
+  });
+
+  it("si no hay red, falla con un mensaje claro", async () => {
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    await expect(createApiClient("https://api.test").getZones(anchors, 30, 45)).rejects.toThrow(
+      "No se pudo conectar con la API",
+    );
+  });
+});

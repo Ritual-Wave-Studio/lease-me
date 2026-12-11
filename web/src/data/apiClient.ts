@@ -1,12 +1,21 @@
 import type { MissionEvent, MissionResult, Zones } from "@leaseme/shared";
 import type { MissionClient, MissionStream } from "./missionClient";
 
+const TIMEOUT_MS = 30_000;
+
 async function request<T>(url: string, body?: unknown): Promise<T> {
-  const res = await fetch(url, {
-    method: body === undefined ? "GET" : "POST",
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: body === undefined ? "GET" : "POST",
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (error) {
+    const timedOut = error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError");
+    throw new Error(timedOut ? "La API no respondió a tiempo" : "No se pudo conectar con la API");
+  }
   if (!res.ok) throw new Error(`La API respondió ${res.status}`);
   return (await res.json()) as T;
 }
