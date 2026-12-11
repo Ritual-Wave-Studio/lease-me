@@ -10,7 +10,12 @@ async function request<T>(url: string, body?: unknown, token?: TokenSource): Pro
   let res: Response;
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  const bearer = token ? await token() : null;
+  let bearer: string | null = null;
+  try {
+    bearer = token ? await token() : null;
+  } catch {
+    throw new Error("No se pudo leer la sesión");
+  }
   if (bearer) headers.Authorization = `Bearer ${bearer}`;
   try {
     res = await fetch(url, {

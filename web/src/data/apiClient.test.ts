@@ -64,6 +64,12 @@ describe("apiClient", () => {
     expect(new Headers(init?.headers).get("authorization")).toBe("Bearer tok");
   });
 
+  it("si no se puede leer la sesión da un error claro y no llama a la API", async () => {
+    const client = createApiClient("https://api.test", async () => { throw new Error("almacenamiento"); });
+    await expect(client.startMission(anchors, criteria)).rejects.toThrow("No se pudo leer la sesión");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("sin sesión no manda cabecera de autorización", async () => {
     fetchMock.mockResolvedValue(json({ missionId: "m1" }));
     await createApiClient("https://api.test", async () => null).startMission(anchors, criteria);

@@ -216,4 +216,5 @@ export const en: Record<TextKey, string> = {
   login_wait: "Signing in…",
   logout: "Sign out",
   login_failed: "Wrong email or password",
+  login_unreachable: "Could not connect to sign in. Try again.",
 };

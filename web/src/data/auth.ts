@@ -4,10 +4,18 @@ import { createClient } from "@supabase/supabase-js";
 export interface Auth {
   token(): Promise<string | null>;
   /** Devuelve el motivo si no se pudo entrar, o nulo si entró. */
-  signIn(email: string, password: string): Promise<string | null>;
+  signIn(email: string, password: string): Promise<SignInFailure | null>;
   signOut(): Promise<void>;
   /** Avisa cuando se entra o se sale. Devuelve cómo dejar de escuchar. */
   onChange(cb: (signedIn: boolean) => void): () => void;
+}
+
+/** Por qué no se pudo entrar, como llave de los textos de la app. */
+export type SignInFailure = "login_failed" | "login_unreachable";
+
+/** Solo las credenciales malas culpan a la contraseña; lo demás es red o servicio. */
+export function signInFailure(error: { code?: string; status?: number }): SignInFailure {
+  return error.code === "invalid_credentials" || error.status === 400 ? "login_failed" : "login_unreachable";
 }
 
 /** Supabase Auth con correo y contraseña. */
@@ -20,7 +28,7 @@ export function createSupabaseAuth(url: string, key: string): Auth {
     },
     async signIn(email, password) {
       const { error } = await client.auth.signInWithPassword({ email, password });
-      return error ? "Correo o contraseña incorrectos" : null;
+      return error ? signInFailure(error) : null;
     },
     async signOut() {
       await client.auth.signOut({ scope: "local" });

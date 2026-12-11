@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import type { Auth } from "../data/auth";
+import type { Auth, SignInFailure } from "../data/auth";
 import { t } from "../i18n";
 import { useStore } from "../state/store";
 
@@ -10,13 +10,16 @@ export function AuthGate({ auth, children }: { auth: Auth | null; children: Reac
   const [signedIn, setSignedIn] = useState<boolean | null>(auth ? null : true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<SignInFailure | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!auth) return;
     let alive = true;
-    void auth.token().then((token) => alive && setSignedIn(token !== null));
+    auth.token().then(
+      (token) => alive && setSignedIn(token !== null),
+      () => alive && setSignedIn(false), // sin poder leer la sesión, pedirla de nuevo
+    );
     const stop = auth.onChange((value) => alive && setSignedIn(value));
     return () => {
       alive = false;
@@ -41,10 +44,10 @@ export function AuthGate({ auth, children }: { auth: Auth | null; children: Reac
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    setFailed(false);
-    const reason = await auth.signIn(email.trim(), password);
+    setFailed(null);
+    const reason = await auth.signIn(email.trim(), password).catch((): SignInFailure => "login_unreachable");
     setBusy(false);
-    if (reason) setFailed(true);
+    if (reason) setFailed(reason);
     else setSignedIn(true);
   };
 
@@ -61,7 +64,7 @@ export function AuthGate({ auth, children }: { auth: Auth | null; children: Reac
           {t(lang, "login_password")}
           <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
-        {failed && <p role="alert" className="auth__error">{t(lang, "login_failed")}</p>}
+        {failed && <p role="alert" className="auth__error">{t(lang, failed)}</p>}
         <button type="submit" disabled={busy}>{t(lang, busy ? "login_wait" : "login_submit")}</button>
       </form>
     </main>

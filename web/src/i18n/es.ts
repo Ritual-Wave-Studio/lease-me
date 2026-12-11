@@ -214,6 +214,7 @@ export const es = {
   login_wait: "Entrando…",
   logout: "Salir",
   login_failed: "Correo o contraseña incorrectos",
+  login_unreachable: "No se pudo conectar para entrar. Intenta de nuevo.",
 } as const;
 
 export type TextKey = keyof typeof es;

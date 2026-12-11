@@ -15,7 +15,7 @@ function fakeAuth(opts: { signedIn?: boolean; password?: string } = {}) {
   const auth: Auth = {
     token: async () => (signedIn ? "tok" : null),
     signIn: vi.fn(async (_email: string, password: string) => {
-      if (password !== (opts.password ?? "secreta")) return "Correo o contraseña incorrectos";
+      if (password !== (opts.password ?? "secreta")) return "login_failed" as const;
       set(true);
       return null;
     }),
@@ -69,5 +69,33 @@ describe("AuthGate", () => {
     await userEvent.click(screen.getByRole("button", { name: "Salir" }));
     await waitFor(() => expect(screen.queryByText("La app")).not.toBeInTheDocument());
     expect(auth.signOut).toHaveBeenCalled();
+  });
+
+  it("si entrar truena, avisa y deja volver a intentar", async () => {
+    const auth = fakeAuth();
+    auth.signIn = vi.fn(async () => { throw new Error("red"); });
+    renderWithStore(<AuthGate auth={auth}>{app}</AuthGate>);
+    await userEvent.type(await screen.findByLabelText("Correo"), "jueces@example.com");
+    await userEvent.type(screen.getByLabelText("Contraseña"), "secreta");
+    await userEvent.click(screen.getByRole("button", { name: "Entrar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo conectar");
+    expect(screen.getByRole("button", { name: "Entrar" })).toBeEnabled();
+  });
+
+  it("si el servicio no responde no culpa a la contraseña", async () => {
+    const auth = fakeAuth();
+    auth.signIn = vi.fn(async () => "login_unreachable" as const);
+    renderWithStore(<AuthGate auth={auth}>{app}</AuthGate>);
+    await userEvent.type(await screen.findByLabelText("Correo"), "jueces@example.com");
+    await userEvent.type(screen.getByLabelText("Contraseña"), "secreta");
+    await userEvent.click(screen.getByRole("button", { name: "Entrar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo conectar");
+  });
+
+  it("si no se puede leer la sesión muestra el inicio de sesión en vez de una página en blanco", async () => {
+    const auth = fakeAuth();
+    auth.token = async () => { throw new Error("almacenamiento"); };
+    renderWithStore(<AuthGate auth={auth}>{app}</AuthGate>);
+    expect(await screen.findByLabelText("Correo")).toBeInTheDocument();
   });
 });
