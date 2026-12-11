@@ -57,6 +57,23 @@ describe("servicioMision", () => {
     expect(await gasto.restante()).toBe(1 - COSTO_MISION_USD);
   });
 
+  it("dos lanzamientos a la vez no pasan el tope: el segundo es tope_diario y no lanza", async () => {
+    const { store, launched, launch } = setup();
+    const gasto = gastoDiario({ topeUsd: COSTO_MISION_USD });
+    const servicio = servicioMision({ store, launch, gasto });
+    const r = await Promise.all([codigo(servicio.lanzar(anchors, criteria, "mcp")), codigo(servicio.lanzar(anchors, criteria, "mcp"))]);
+    expect(r.sort()).toEqual(["sin error", "tope_diario"]);
+    expect(launched).toHaveLength(1);
+    expect(await gasto.restante()).toBe(0);
+  });
+
+  it("valida anclas y ficha con las mismas reglas que la app", async () => {
+    const { store, launched, launch } = setup();
+    const servicio = servicioMision({ store, launch });
+    expect(await codigo(servicio.lanzar(anchors, { ...criteria, idealMin: 50, maxMin: 40 }, "mcp"))).toBe("entrada");
+    expect(launched).toHaveLength(0);
+  });
+
   it("da los eventos después del número pedido", async () => {
     const { store, launch } = setup();
     const servicio = servicioMision({ store, launch });

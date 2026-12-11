@@ -3,6 +3,7 @@
 import { avalFact, duel, type Anchor, type Card, type Criteria } from "@leaseme/shared";
 import { COSTO_MISION_USD, ErrorDeclarado } from "../../mcp/src/servidor.ts";
 import type { GastoDiario, ServicioMision } from "../../mcp/src/servicio.ts";
+import { InvalidRequest, parseAnchors, parseCriteria } from "../http/validate";
 import type { MissionStore } from "../ports";
 
 /** Lanza una misión y devuelve su id, o nulo si hay demasiadas en curso. */
@@ -19,9 +20,25 @@ export function servicioMision(deps: { store: MissionStore; launch: Lanzador; ga
     return store.result(missionId)?.cards ?? [];
   };
   const lanzar = async (anchors: Anchor[], criteria: Criteria) => {
+    // Mismas reglas que POST /missions (por ejemplo, el trayecto máximo mayor que el ideal).
+    try {
+      anchors = parseAnchors(anchors);
+      criteria = parseCriteria(criteria);
+    } catch (e) {
+      if (e instanceof InvalidRequest) throw new ErrorDeclarado("entrada", e.message);
+      throw e;
+    }
+    // Se aparta el costo antes de lanzar: dos lanzamientos a la vez no pueden pasar juntos el tope.
+    const { gasto } = deps;
+    if (gasto && (await gasto.cargar(COSTO_MISION_USD)) < 0) {
+      const restante = await gasto.cargar(-COSTO_MISION_USD);
+      throw new ErrorDeclarado("tope_diario", `Se alcanzó el tope de gasto de hoy (quedan $${restante.toFixed(2)} USD). Vuelve mañana.`);
+    }
     const missionId = deps.launch(anchors, criteria);
-    if (!missionId) throw new ErrorDeclarado("servicio", "Hay demasiadas misiones en curso. Intenta en un momento.");
-    await deps.gasto?.cargar(COSTO_MISION_USD);
+    if (!missionId) {
+      await gasto?.cargar(-COSTO_MISION_USD);
+      throw new ErrorDeclarado("servicio", "Hay demasiadas misiones en curso. Intenta en un momento.");
+    }
     return { missionId };
   };
 
