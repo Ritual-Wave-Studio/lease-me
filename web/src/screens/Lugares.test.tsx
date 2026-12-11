@@ -52,6 +52,18 @@ describe("Lugares", () => {
     expect(pins).toEqual([expect.objectContaining({ label: "Oficina", kind: "anchor", lat: 19.4, lng: -99.16 })]);
   });
 
+  it("numera las anclas a1, a2 sin repetir aunque se quite una", async () => {
+    renderWithStore(<Lugares client={fakeClient()} />, { anchors: [{ ...work, id: "a2" }] });
+    fireEvent.click(screen.getByText("clic en mapa"));
+    fireEvent.change(screen.getByLabelText("Nombre del lugar"), { target: { value: "Gimnasio" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    fireEvent.click(screen.getByText("clic en mapa"));
+    fireEvent.change(screen.getByLabelText("Nombre del lugar"), { target: { value: "Escuela" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await settle();
+    expect(readState().anchors.map((a) => a.id)).toEqual(["a2", "a1", "a3"]);
+  });
+
   it("no guarda un ancla sin nombre", () => {
     renderWithStore(<Lugares client={fakeClient()} />);
     fireEvent.click(screen.getByText("clic en mapa"));

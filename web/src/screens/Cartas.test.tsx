@@ -1,0 +1,141 @@
+import { fireEvent, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { Card } from "@leaseme/shared";
+import type { MapViewProps } from "../components/MapView";
+import { initialState } from "../state/store";
+import { anchorsDemo, card, listing } from "../test/cards";
+import { readState, renderWithStore } from "../test/harness";
+import { Cartas } from "./Cartas";
+
+vi.mock("../components/MapView", () => ({
+  MapView: (props: MapViewProps) => (
+    <div data-testid="map" data-pins={JSON.stringify(props.pins)} data-rings={JSON.stringify(props.rings ?? null)}>
+      <button onClick={() => props.onPinClick?.("b1")}>pin b1</button>
+    </div>
+  ),
+}));
+
+const g1 = card({ id: "g1", match: 71, listing: listing({ id: "lg1", title: "Dorada 71" }) });
+const g2 = card({
+  id: "g2",
+  match: 90,
+  listing: listing({ id: "lg2", title: "Dorada 90" }),
+  pois: [
+    { category: "park", name: "Parque Hundido", lat: 19.37, lng: -99.18, walkMin: 6 },
+    { category: "food", name: "Café", lat: 19.38, lng: -99.17, walkMin: 3 },
+  ],
+});
+const b1 = card({ id: "b1", zone: "blue", match: 64, listing: listing({ id: "lb1", title: "Azul 64" }) });
+const b2 = card({ id: "b2", zone: "blue", match: 46, listing: listing({ id: "lb2", title: "Azul 46" }) });
+
+const withCards = (cards: Card[], over = {}) => ({
+  step: "cartas" as const,
+  anchors: anchorsDemo,
+  mission: { ...initialState.mission, id: "m1", status: "done" as const, cards },
+  ...over,
+});
+const pins = () => JSON.parse(screen.getByTestId("map").dataset.pins!) as { id: string; kind: string; label: string }[];
+
+describe("Cartas", () => {
+  it("la mano agrupa por zona, ordena por match y oculta las descartadas", () => {
+    renderWithStore(<Cartas />, withCards([b2, g1, b1, g2], { dismissed: ["b2"] }));
+    const gold = screen.getByRole("list", { name: "Zona dorada" });
+    const blue = screen.getByRole("list", { name: "Zona azul" });
+    expect(within(gold).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      expect.stringContaining("Dorada 90"),
+      expect.stringContaining("Dorada 71"),
+    ]);
+    expect(within(blue).getAllByRole("button")).toHaveLength(1);
+    expect(blue).toHaveTextContent("Azul 64");
+  });
+
+  it("abre con la carta dorada de mayor match", () => {
+    renderWithStore(<Cartas />, withCards([b1, g1, g2]));
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Dorada 90");
+  });
+
+  it("sin doradas abre con la azul de mayor match", () => {
+    renderWithStore(<Cartas />, withCards([b2, b1]));
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Azul 64");
+  });
+
+  it("elegir en la mano o en el mapa cambia la carta", () => {
+    renderWithStore(<Cartas />, withCards([g1, g2, b1]));
+    fireEvent.click(screen.getByRole("button", { name: /Dorada 71/ }));
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Dorada 71");
+    fireEvent.click(screen.getByText("pin b1"));
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Azul 64");
+  });
+
+  it("Me gusta guarda la carta y habilita el expediente", () => {
+    renderWithStore(<Cartas />, withCards([g1, g2]));
+    expect(screen.getByRole("button", { name: /Ir al expediente/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Me gusta" }));
+    expect(readState().liked).toEqual(["g2"]);
+    expect(screen.getByRole("button", { name: "Me gusta" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: /Ir al expediente/ }));
+    expect(screen.getByTestId("step")).toHaveTextContent("expediente");
+  });
+
+  it("Descartar la quita de la mano y pasa a la siguiente", () => {
+    renderWithStore(<Cartas />, withCards([g1, g2]));
+    fireEvent.click(screen.getByRole("button", { name: "Descartar" }));
+    expect(readState().dismissed).toEqual(["g2"]);
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Dorada 71");
+  });
+
+  it("descartarlas todas deja un aviso en vez de una carta", () => {
+    renderWithStore(<Cartas />, withCards([g1], { dismissed: ["g1"] }));
+    expect(screen.getByText(/Descartaste todas las cartas/)).toBeInTheDocument();
+  });
+
+  it("Duelo pide rival y abre el duelo", () => {
+    renderWithStore(<Cartas />, withCards([g1, g2, b1]));
+    fireEvent.click(screen.getByRole("button", { name: "Duelo" }));
+    fireEvent.change(screen.getByLabelText("Contra cuál"), { target: { value: "b1" } });
+    expect(readState().duel).toEqual({ a: "g2", b: "b1" });
+  });
+
+  it("con una sola carta no hay con quién hacer duelo", () => {
+    renderWithStore(<Cartas />, withCards([g1]));
+    expect(screen.getByRole("button", { name: "Duelo" })).toBeDisabled();
+  });
+
+  it("mapa en Barrio a pie: anillos de 5 y 10 min y lugares filtrables por categoría", () => {
+    renderWithStore(<Cartas />, withCards([g2, b1]));
+    expect(JSON.parse(screen.getByTestId("map").dataset.rings!)).toEqual({ lat: 19.38, lng: -99.17, minutes: [5, 10] });
+    expect(pins().filter((p) => p.kind === "poi").map((p) => p.label)).toEqual(["Parque Hundido", "Café"]);
+    for (const name of ["Compras", "Transporte", "Parques", "Salud", "Mascotas", "Comida"])
+      expect(screen.getByRole("checkbox", { name })).toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Parques" }));
+    expect(pins().filter((p) => p.kind === "poi").map((p) => p.label)).toEqual(["Café"]);
+  });
+
+  it("mapa en Trayectos: todas las cartas numeradas y las anclas, sin anillos", () => {
+    renderWithStore(<Cartas />, withCards([g1, g2, b1]));
+    fireEvent.click(screen.getByRole("radio", { name: "Trayectos" }));
+    expect(screen.getByTestId("map").dataset.rings).toBe("null");
+    expect(pins().filter((p) => p.kind === "card").map((p) => p.label)).toEqual(["1", "2", "3"]);
+    expect(pins().filter((p) => p.kind === "anchor")).toHaveLength(2);
+    expect(pins().filter((p) => p.kind === "poi")).toHaveLength(0);
+  });
+
+  it("sin cartas: lo dice, enseña los descartados y manda a la Ficha", () => {
+    renderWithStore(
+      <Cartas />,
+      withCards([], {
+        mission: {
+          ...initialState.mission,
+          id: "m1",
+          status: "done" as const,
+          discarded: [{ listingId: "x", title: "Depa caro", status: "must_not_met", reason: "No acepta mascotas" }],
+        },
+      }),
+    );
+    expect(screen.getByText(/No encontramos rentas que cumplan/)).toBeInTheDocument();
+    expect(screen.getByText("Depa caro")).toBeInTheDocument();
+    expect(screen.getByText("No acepta mascotas")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar la ficha" }));
+    expect(screen.getByTestId("step")).toHaveTextContent("ficha");
+  });
+});

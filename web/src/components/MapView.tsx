@@ -20,6 +20,8 @@ export interface MapViewProps {
   /** Anillos de minutos a pie alrededor de un punto. */
   rings?: { lat: number; lng: number; minutes: number[] } | null;
   routes?: GeoJSON.LineString[];
+  /** Centra el mapa aquí cuando cambia. */
+  focus?: { lat: number; lng: number; zoom: number } | null;
   onMapClick?: (p: { lat: number; lng: number }) => void;
   onPinClick?: (id: string) => void;
 }
@@ -90,7 +92,8 @@ export function MapView(props: MapViewProps) {
   const latest = useRef(props);
   latest.current = props;
 
-  const { pins, zones, showBlue = true, rings, routes } = props;
+  const { pins, zones, showBlue = true, rings, routes, focus } = props;
+  const focusKey = focus ? `${focus.lat},${focus.lng},${focus.zoom}` : "";
 
   useEffect(() => {
     let map: maplibregl.Map;
@@ -111,6 +114,8 @@ export function MapView(props: MapViewProps) {
       addLayers(map);
       mapRef.current = map;
       draw(map, latest.current);
+      const f = latest.current.focus;
+      if (f) map.jumpTo({ center: [f.lng, f.lat], zoom: f.zoom });
     });
     map.on("click", (e) => latest.current.onMapClick?.({ lat: e.lngLat.lat, lng: e.lngLat.lng }));
     return () => {
@@ -122,6 +127,11 @@ export function MapView(props: MapViewProps) {
   useEffect(() => {
     if (mapRef.current) draw(mapRef.current, latest.current);
   }, [zones, showBlue, rings, routes]);
+
+  useEffect(() => {
+    const f = latest.current.focus;
+    if (mapRef.current && f) mapRef.current.easeTo({ center: [f.lng, f.lat], zoom: f.zoom, duration: 600 });
+  }, [focusKey]);
 
   useEffect(() => {
     const map = mapRef.current;

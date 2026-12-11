@@ -22,6 +22,13 @@ interface Draft {
   mode: Mode;
 }
 
+/** Primer "aN" libre: así las anclas coinciden con las de la misión grabada. */
+function nextAnchorId(anchors: Anchor[]): string {
+  let n = 1;
+  while (anchors.some((a) => a.id === `a${n}`)) n++;
+  return `a${n}`;
+}
+
 type ZoneRequest = "idle" | "loading" | "ready" | "error";
 
 export function Lugares({ client }: { client: MissionClient }) {
@@ -61,7 +68,7 @@ export function Lugares({ client }: { client: MissionClient }) {
   const saveDraft = () => {
     if (!draft) return;
     const anchor: Anchor = {
-      id: `a${Date.now().toString(36)}${anchors.length}`,
+      id: nextAnchorId(anchors),
       kind: "other",
       ...draft,
       label: draft.label.trim(),
