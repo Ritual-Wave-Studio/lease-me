@@ -182,3 +182,173 @@ button:disabled {
 .muted {
   color: var(--ink-soft);
 }
+
+/* Mapa */
+.map-wrap {
+  position: relative;
+  min-height: 0;
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+}
+
+.map-note {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  margin: 0;
+  max-width: 420px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: var(--border);
+  border-radius: var(--radius);
+  font-size: 13px;
+}
+
+.pin {
+  border: var(--border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 13px;
+  background: var(--surface);
+  box-shadow: 2px 2px 0 var(--ink);
+  white-space: nowrap;
+}
+
+.pin--anchor {
+  background: var(--violet);
+  color: #fff;
+}
+
+.pin--card {
+  background: var(--lime);
+}
+
+.pin--poi {
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.pin--active {
+  background: var(--ink);
+  color: #fff;
+  z-index: 2;
+}
+
+/* Formularios y listas */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.form label.check,
+.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+input:not([type="range"]):not([type="checkbox"]),
+select,
+textarea {
+  font: inherit;
+  padding: 8px 10px;
+  border: var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+input[type="range"] {
+  accent-color: var(--violet);
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.row--between {
+  justify-content: space-between;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.anchor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--bg);
+}
+
+.btn--small {
+  padding: 4px 12px;
+}
+
+.legend {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.swatch {
+  width: 16px;
+  height: 16px;
+  border: var(--border);
+  border-radius: 4px;
+  flex: none;
+}
+
+.swatch--gold {
+  background: var(--gold);
+}
+
+.swatch--blue {
+  background: var(--blue);
+}
+
+.notice p {
+  margin: 0 0 8px;
+}
+
+.push-down {
+  margin-top: auto;
+}

@@ -1,0 +1,235 @@
+import { useEffect, useRef, useState } from "react";
+import type { Anchor, Mode } from "@leaseme/shared";
+import { MapView, type MapPin } from "../components/MapView";
+import type { MissionClient } from "../data/missionClient";
+import { t, type TextKey } from "../i18n";
+import { useStore } from "../state/store";
+
+const DEBOUNCE_MS = 400;
+const MODES: Mode[] = ["car", "transit", "bike", "walk"];
+const MODE_KEY: Record<Mode, TextKey> = {
+  car: "mode_car",
+  transit: "mode_transit",
+  bike: "mode_bike",
+  walk: "mode_walk",
+};
+
+interface Draft {
+  lat: number;
+  lng: number;
+  label: string;
+  arriveAt: string;
+  mode: Mode;
+}
+
+type ZoneRequest = "idle" | "loading" | "ready" | "error";
+
+export function Lugares({ client }: { client: MissionClient }) {
+  const { state, dispatch } = useStore();
+  const { anchors, criteria, zones, lang } = state;
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [showBlue, setShowBlue] = useState(true);
+  const [request, setRequest] = useState<ZoneRequest>("idle");
+  const [attempt, setAttempt] = useState(0);
+  const latestCall = useRef(0);
+
+  useEffect(() => {
+    const call = ++latestCall.current;
+    if (anchors.length === 0) {
+      dispatch({ type: "setZones", zones: null });
+      setRequest("idle");
+      return;
+    }
+    setRequest("loading");
+    const timer = setTimeout(() => {
+      client.getZones(anchors, criteria.idealMin, criteria.maxMin).then(
+        (result) => {
+          if (call !== latestCall.current) return;
+          dispatch({ type: "setZones", zones: result });
+          setRequest("ready");
+        },
+        () => {
+          if (call !== latestCall.current) return;
+          dispatch({ type: "setZones", zones: null });
+          setRequest("error");
+        },
+      );
+    }, DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [anchors, criteria.idealMin, criteria.maxMin, attempt, client, dispatch]);
+
+  const saveDraft = () => {
+    if (!draft) return;
+    const anchor: Anchor = {
+      id: `a${Date.now().toString(36)}${anchors.length}`,
+      kind: "other",
+      ...draft,
+      label: draft.label.trim(),
+    };
+    dispatch({ type: "addAnchor", anchor });
+    setDraft(null);
+  };
+
+  const pins: MapPin[] = anchors.map((a) => ({ id: a.id, lat: a.lat, lng: a.lng, label: a.label, kind: "anchor" }));
+  const noZone = request === "ready" && zones !== null && !zones.gold && !zones.blue;
+  const onlyBlue = request === "ready" && zones !== null && !zones.gold && !!zones.blue;
+  const canContinue = anchors.length > 0 && request === "ready" && !noZone;
+
+  return (
+    <>
+      <div className="map-wrap">
+        <MapView
+          pins={pins}
+          zones={zones}
+          showBlue={showBlue}
+          onMapClick={(p) => setDraft({ ...p, label: "", arriveAt: "09:00", mode: "car" })}
+        />
+        <p className="map-note">{t(lang, "zones_no_traffic")}</p>
+      </div>
+      <aside className="panel">
+        <div>
+          <h2>{t(lang, "lugares_title")}</h2>
+          <p className="muted">{t(lang, "lugares_hint")}</p>
+        </div>
+
+        {draft && (
+          <form
+            className="box form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveDraft();
+            }}
+          >
+            <h3>{t(lang, "anchor_new")}</h3>
+            <label>
+              {t(lang, "anchor_label")}
+              <input
+                autoFocus
+                value={draft.label}
+                onChange={(e) => setDraft({ ...draft, label: e.target.value })}
+              />
+            </label>
+            <label>
+              {t(lang, "anchor_arrive")}
+              <input
+                type="time"
+                value={draft.arriveAt}
+                onChange={(e) => setDraft({ ...draft, arriveAt: e.target.value })}
+              />
+            </label>
+            <label>
+              {t(lang, "anchor_mode")}
+              <select value={draft.mode} onChange={(e) => setDraft({ ...draft, mode: e.target.value as Mode })}>
+                {MODES.map((m) => (
+                  <option key={m} value={m}>
+                    {t(lang, MODE_KEY[m])}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="row">
+              <button type="submit" className="btn btn--primary" disabled={draft.label.trim() === "" || !draft.arriveAt}>
+                {t(lang, "save")}
+              </button>
+              <button type="button" className="btn" onClick={() => setDraft(null)}>
+                {t(lang, "cancel")}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {anchors.length > 0 && (
+          <ul className="list">
+            {anchors.map((a) => (
+              <li key={a.id} className="box anchor">
+                <div>
+                  <strong>{a.label}</strong>
+                  {zones?.approximateAnchorIds.includes(a.id) && <span className="tag">{t(lang, "approximate")}</span>}
+                  <div className="muted">
+                    {t(lang, MODE_KEY[a.mode])} · {t(lang, "arrives_at", { time: a.arriveAt })}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn--small"
+                  aria-label={t(lang, "remove", { label: a.label })}
+                  onClick={() => dispatch({ type: "removeAnchor", id: a.id })}
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="box form">
+          <label>
+            <span className="row row--between">
+              {t(lang, "ideal_commute")}
+              <strong>{t(lang, "minutes", { n: criteria.idealMin })}</strong>
+            </span>
+            <input
+              type="range"
+              min={10}
+              max={55}
+              step={5}
+              aria-label={t(lang, "ideal_commute")}
+              value={criteria.idealMin}
+              onChange={(e) => dispatch({ type: "setCriteria", patch: { idealMin: Number(e.target.value) } })}
+            />
+          </label>
+          <label>
+            <span className="row row--between">
+              {t(lang, "max_commute")}
+              <strong>{t(lang, "minutes", { n: criteria.maxMin })}</strong>
+            </span>
+            <input
+              type="range"
+              min={15}
+              max={60}
+              step={5}
+              aria-label={t(lang, "max_commute")}
+              value={criteria.maxMin}
+              onChange={(e) => dispatch({ type: "setCriteria", patch: { maxMin: Number(e.target.value) } })}
+            />
+          </label>
+          <p className="legend">
+            <span className="swatch swatch--gold" /> {t(lang, "legend_gold")}
+          </p>
+          <p className="legend">
+            <span className="swatch swatch--blue" /> {t(lang, "legend_blue")}
+          </p>
+          <label className="check">
+            <input type="checkbox" checked={showBlue} onChange={(e) => setShowBlue(e.target.checked)} />
+            {t(lang, "show_blue")}
+          </label>
+        </div>
+
+        {request === "loading" && <p className="muted" role="status">{t(lang, "zones_loading")}</p>}
+        {onlyBlue && (
+          <p className="notice notice--warn">
+            {t(lang, "zones_far", { ideal: criteria.idealMin, max: criteria.maxMin })}
+          </p>
+        )}
+        {noZone && <p className="notice notice--warn">{t(lang, "zones_none", { max: criteria.maxMin })}</p>}
+        {request === "error" && (
+          <div className="notice notice--error" role="alert">
+            <p>{t(lang, "zones_error")}</p>
+            <button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>
+              {t(lang, "retry")}
+            </button>
+          </div>
+        )}
+
+        <button
+          type="button"
+          className="btn btn--primary push-down"
+          disabled={!canContinue}
+          onClick={() => dispatch({ type: "go", step: "ficha" })}
+        >
+          {t(lang, "continue")}
+        </button>
+      </aside>
+    </>
+  );
+}
