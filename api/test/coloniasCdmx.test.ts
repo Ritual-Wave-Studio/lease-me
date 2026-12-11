@@ -43,6 +43,13 @@ describe("coloniasCdmx", () => {
     expect(pueblo.priority).toBe(30000);
   });
 
+  it("si el archivo trae dos polígonos con el nombre de una colonia conocida, solo uno toma su lugar", () => {
+    const twice: SafetyData = { ...data, colonias: [...data.colonias, { ...data.colonias[1], p: 2000, g: [square(-99.18, 19.39)] }] };
+    const list = coloniasCdmx(twice, [{ name: "Nápoles", alcaldia: "Benito Juárez", lat: 19.393, lng: -99.176 }]);
+    expect(list.filter((c) => c.name === "Nápoles")).toHaveLength(1);
+    expect(list.filter((c) => (c.priority ?? 0) > 1_000_000)).toHaveLength(1);
+  });
+
   it("una colonia conocida que el archivo nombra distinto se agrega tal cual, también primero", () => {
     const roma = { name: "Roma Norte", alcaldia: "Cuauhtémoc", lat: 19.418, lng: -99.162 };
     const list = coloniasCdmx(data, [roma]);

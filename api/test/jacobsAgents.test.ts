@@ -153,12 +153,19 @@ describe("jacobsAgents · buscador", () => {
       alcaldia: null,
       evidence: [{ field: "colonia", value: "Centro", quote: "Centro, Querétaro, Querétaro" }],
     });
+    const naucalpan = anuncio({
+      source: "lamudi",
+      title: "Departamento en Satélite",
+      colonia: "Ciudad Satélite",
+      alcaldia: null,
+      evidence: [{ field: "colonia", value: "Ciudad Satélite", quote: "Ciudad Satélite, Naucalpan de Juárez" }],
+    });
     const enCalleDurango = anuncio({
       title: "Depa en calle Durango",
       colonia: "Roma Norte",
       evidence: [{ field: "colonia", value: "Roma Norte", quote: "Roma Norte, Cuauhtémoc" }],
     });
-    const { source } = jacobsAgents({ jacobs: fake({ byPortal: { lamudi: [ags, otroSinTitulo], inmuebles24: [enCalleDurango] } }).jacobs, colonias: [ROMA] });
+    const { source } = jacobsAgents({ jacobs: fake({ byPortal: { lamudi: [ags, otroSinTitulo, naucalpan], inmuebles24: [enCalleDurango] } }).jacobs, colonias: [ROMA] });
     const found = await source.search(ROMA, criteria);
     expect(found.map((i) => i.listing.sourceId)).toEqual([enCalleDurango.sourceId]);
   });
@@ -216,6 +223,7 @@ describe("jacobsAgents · lector en tandas", () => {
     expect(out).toHaveLength(15);
     expect(f.reads).toHaveLength(15);
     expect(maximo).toBeLessThanOrEqual(6);
+    expect(maximo).toBeGreaterThan(1);
   });
 });
 

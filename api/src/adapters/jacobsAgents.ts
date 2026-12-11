@@ -116,6 +116,10 @@ const ELSEWHERE = new Set(
     "san luis potosi", "sinaloa", "sonora", "tabasco", "tamaulipas", "tlaxcala", "veracruz", "yucatan", "zacatecas",
     "guadalajara", "zapopan", "monterrey", "merida", "cancun", "tijuana", "toluca", "leon", "morelia", "cuernavaca",
     "pachuca", "acapulco", "metepec",
+    // Municipios del Estado de México pegados a la CDMX.
+    "naucalpan", "naucalpan de juarez", "tlalnepantla", "tlalnepantla de baz", "ecatepec", "ecatepec de morelos",
+    "nezahualcoyotl", "huixquilucan", "atizapan", "atizapan de zaragoza", "cuautitlan izcalli", "chimalhuacan",
+    "la paz", "valle de chalco", "chalco", "ixtapaluca", "tecamac", "coacalco", "texcoco",
   ],
 );
 

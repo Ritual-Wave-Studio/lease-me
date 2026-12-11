@@ -55,7 +55,9 @@ export function coloniasCdmx(data: SafetyData, known: Colonia[]): Colonia[] {
   for (const c of data.colonias) {
     if (c.p < MIN_POPULATION || c.g.length === 0) continue;
     const alcaldia = ALCALDIAS[c.a.toUpperCase()] ?? titleCase(c.a);
-    const match = knownBy.get(`${plain(c.c)}|${plain(alcaldia)}`);
+    // Una colonia conocida toma el lugar de un solo polígono, aunque el archivo repita el nombre.
+    const found = knownBy.get(`${plain(c.c)}|${plain(alcaldia)}`);
+    const match = found && !matched.has(found) ? found : undefined;
     if (match) matched.add(match);
     out.push({
       name: match?.name ?? c.c,
