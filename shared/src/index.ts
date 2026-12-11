@@ -5,3 +5,4 @@ export * from "./match";
 export * from "./median";
 export * from "./zones";
 export * from "./entryCost";
+export * from "./duel";

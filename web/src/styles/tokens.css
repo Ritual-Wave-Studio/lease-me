@@ -887,3 +887,108 @@ a.btn {
 a.btn--violet {
   color: #fff;
 }
+
+/* Duelo */
+.duel {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 24px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.duel__heads {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 16px;
+  align-items: stretch;
+}
+
+.duel__side {
+  border: var(--border);
+  border-radius: 20px;
+  padding: 16px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.duel__side p {
+  margin: 0;
+}
+
+.duel__side--win {
+  background: var(--lime);
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+.duel__score {
+  margin: 0;
+  align-self: center;
+  font-family: var(--font-title);
+  font-weight: 800;
+  font-size: 40px;
+  white-space: nowrap;
+}
+
+.duel__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.duel__row {
+  display: grid;
+  grid-template-columns: 1fr 200px 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.duel__row[aria-pressed="true"] {
+  background: var(--violet-soft);
+  box-shadow: var(--shadow);
+}
+
+.duel__label {
+  display: flex;
+  flex-direction: column;
+  font-weight: 700;
+}
+
+.duel__label small {
+  color: var(--violet);
+}
+
+.duel__val {
+  font-family: var(--font-title);
+  font-size: 18px;
+  justify-self: start;
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+
+.duel__val:last-child {
+  justify-self: end;
+}
+
+.duel__val--win {
+  background: var(--lime);
+  border: var(--border);
+  font-weight: 800;
+}
+
+.duel__verdict {
+  margin: 0;
+  font-weight: 700;
+  font-size: 17px;
+}
