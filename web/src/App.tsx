@@ -1,9 +1,21 @@
+import { useMemo } from "react";
 import { TopBar } from "./components/TopBar";
+import { createMissionClient } from "./data/missionClient";
+import { Ficha } from "./screens/Ficha";
+import { Lugares } from "./screens/Lugares";
+import { Mision } from "./screens/Mision";
 import { StoreProvider, useStore } from "./state/store";
 
 function Screen() {
   const { state } = useStore();
-  return <main className="screen" data-step={state.step} />;
+  const client = useMemo(() => createMissionClient(), []);
+  return (
+    <main className="screen" data-step={state.step}>
+      {state.step === "lugares" && <Lugares client={client} />}
+      {state.step === "ficha" && <Ficha client={client} />}
+      {state.step === "mision" && <Mision client={client} />}
+    </main>
+  );
 }
 
 export default function App() {
