@@ -15,9 +15,38 @@ const MIN_FOR_MEDIAN = 5;
 /** Los portales no dan coordenadas en el listado: el anuncio se ubica cerca del centro de su colonia. */
 const SPREAD_METERS = 250;
 
+/** Lecturas de página por colonia para anuncios a los que el listado no les trae lo básico. */
+const DEFAULT_DETAIL_READS = 4;
+const BASICS = ["price", "m2", "beds", "baths"] as const;
+
 interface Original {
   anuncio: JacobsAnuncio;
   colonia: Colonia;
+  /** Su página ya se leyó: el Lector no la vuelve a pedir. */
+  detailed?: boolean;
+}
+
+const incomplete = (a: JacobsAnuncio) => BASICS.some((field) => a[field] === null);
+
+/** Con lo que sí se sabe, ¿todavía puede cumplir la ficha? Si no, no vale una lectura. */
+const couldFit = (a: JacobsAnuncio, c: Criteria) =>
+  (a.beds === null || a.beds >= c.beds) &&
+  (a.baths === null || a.baths >= c.baths) &&
+  (a.m2 === null || a.m2 >= c.minM2) &&
+  (a.price === null || a.price <= c.maxPrice);
+
+/** Rellena lo que el listado no traía con lo que dice la página, cada dato con su cita. */
+function withDetail(a: JacobsAnuncio, detail: JacobsAnuncio): JacobsAnuncio {
+  const merged: Record<string, unknown> = { ...a, evidence: [...a.evidence] };
+  for (const [field, value] of Object.entries(detail)) {
+    if (field === "evidence" || value === null || value === undefined) continue;
+    if (merged[field] !== null && merged[field] !== undefined) continue;
+    merged[field] = value;
+    (merged.evidence as JacobsAnuncio["evidence"]).push(
+      ...detail.evidence.filter((e) => e.field === field && e.value !== "no_dice"),
+    );
+  }
+  return merged as JacobsAnuncio;
 }
 
 const idOf = (a: JacobsAnuncio) => `${a.source}:${a.sourceId}`;
@@ -113,6 +142,8 @@ export function jacobsAgents(opts: {
   /** Facebook Marketplace como quinta fuente. */
   facebook?: boolean;
   maxColonias?: number;
+  /** Tope de páginas que se leen por colonia para completar anuncios sin precio, m², recámaras o baños. */
+  maxDetailReads?: number;
 }): { source: ListingSource; verifier: Verifier } {
   const { jacobs } = opts;
   const originals = new Map<string, Original>();
@@ -144,9 +175,23 @@ export function jacobsAgents(opts: {
             : `El investigador no respondió al buscar en ${colonia.name}`,
         );
       }
+      // Al listado le pueden faltar datos básicos (Pincali llega sin precio): se lee la página
+      // del anuncio antes de descartarlo. Solo sale el que sigue sin esos datos tras leerlo.
+      const toRead = new Set(
+        found.anuncios
+          .filter((a) => incomplete(a) && a.source !== "facebook" && couldFit(a, criteria))
+          .slice(0, opts.maxDetailReads ?? DEFAULT_DETAIL_READS),
+      );
+      const resolved = await Promise.all(
+        found.anuncios.map(async (anuncio): Promise<Original> => {
+          if (!toRead.has(anuncio)) return { anuncio, colonia };
+          const read = await jacobs.leerAnuncio({ url: anuncio.url, portal: anuncio.source });
+          if ("error" in read || !read.anuncio) return { anuncio, colonia };
+          return { anuncio: withDetail(anuncio, read.anuncio), colonia, detailed: true };
+        }),
+      );
       const out: SourceListing[] = [];
-      for (const anuncio of found.anuncios) {
-        const original = { anuncio, colonia };
+      for (const original of resolved) {
         const item = toSourceListing(original);
         if (!item) continue;
         originals.set(item.listing.id, original);
@@ -159,9 +204,9 @@ export function jacobsAgents(opts: {
       return Promise.all(
         items.map(async (item) => {
           const original = originals.get(item.listing.id);
-          if (!original) return item;
+          if (!original || original.detailed) return item;
           const { anuncio } = await completar(original.anuncio, { jacobs, emitir: noop });
-          const detailed = { anuncio, colonia: original.colonia };
+          const detailed: Original = { anuncio, colonia: original.colonia, detailed: true };
           const next = toSourceListing(detailed);
           if (!next) return item;
           originals.set(item.listing.id, detailed);

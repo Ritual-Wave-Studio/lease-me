@@ -202,3 +202,66 @@ describe("jacobsAgents · verificador", () => {
     expect(f.signals.map((s) => s.phone).sort()).toEqual(["5500000000", "5511111111"]);
   });
 });
+
+describe("jacobsAgents · anuncios incompletos", () => {
+  const sinPrecio = (over: Partial<JacobsAnuncio> = {}) => anuncio({ source: "pincali", price: null, ...over });
+
+  it("lee la página del anuncio para sacar el precio que el listado no trae, con su cita", async () => {
+    const a = sinPrecio();
+    const f = fake({
+      byPortal: { pincali: [a] },
+      detail: () => ({ ...a, price: 17500, evidence: [{ field: "price", value: "17500", quote: "$17,500 MXN al mes" }] }),
+    });
+    const { source } = jacobsAgents({ jacobs: f.jacobs, colonias: [ROMA] });
+    const found = await source.search(ROMA, criteria);
+    expect(f.reads).toEqual([{ url: a.url, portal: "pincali" }]);
+    expect(found.map((i) => i.listing)).toMatchObject([{ id: `pincali:${a.sourceId}`, price: 17500, m2: 70 }]);
+  });
+
+  it("solo descarta el anuncio que sigue sin esos datos después de leerlo", async () => {
+    const conDato = sinPrecio();
+    const sinDato = sinPrecio();
+    const f = fake({
+      byPortal: { pincali: [conDato, sinDato] },
+      detail: (url) => (url === conDato.url ? { ...conDato, price: 16000 } : { ...sinDato }),
+    });
+    const { source } = jacobsAgents({ jacobs: f.jacobs, colonias: [ROMA] });
+    const found = await source.search(ROMA, criteria);
+    expect(found.map((i) => i.listing.sourceId)).toEqual([conDato.sourceId]);
+    expect(f.reads).toHaveLength(2);
+  });
+
+  it("no gasta una lectura en un anuncio que ya se sabe que no cumple la ficha", async () => {
+    const f = fake({ byPortal: { pincali: [sinPrecio({ beds: 1 }), sinPrecio({ m2: 30 }), sinPrecio({ baths: 0 })] } });
+    const { source } = jacobsAgents({ jacobs: f.jacobs, colonias: [ROMA] });
+    expect(await source.search(ROMA, criteria)).toEqual([]);
+    expect(f.reads).toEqual([]);
+  });
+
+  it("respeta el tope de lecturas por colonia", async () => {
+    const lista = Array.from({ length: 6 }, () => sinPrecio());
+    const f = fake({ byPortal: { pincali: lista }, detail: (url) => ({ ...lista.find((a) => a.url === url)!, price: 15000 }) });
+    const { source } = jacobsAgents({ jacobs: f.jacobs, colonias: [ROMA], maxDetailReads: 2 });
+    const found = await source.search(ROMA, criteria);
+    expect(f.reads).toHaveLength(2);
+    expect(found).toHaveLength(2);
+  });
+
+  it("el lector no vuelve a leer un anuncio cuya página ya se leyó", async () => {
+    const a = sinPrecio();
+    const f = fake({ byPortal: { pincali: [a] }, detail: () => ({ ...a, price: 17500 }) });
+    const { source } = jacobsAgents({ jacobs: f.jacobs, colonias: [ROMA] });
+    const found = await source.search(ROMA, criteria);
+    await source.enrich!(found);
+    expect(f.reads).toHaveLength(1);
+  });
+
+  it("si la lectura falla, el anuncio incompleto se descarta sin tumbar la búsqueda", async () => {
+    const ok = anuncio();
+    const f = fake({ byPortal: { inmuebles24: [ok], pincali: [sinPrecio()] } });
+    f.jacobs.leerAnuncio = async () => ({ error: { codigo: "proveedor", motivo: "caído", costo_usd: 0 } });
+    const { source } = jacobsAgents({ jacobs: f.jacobs, colonias: [ROMA] });
+    const found = await source.search(ROMA, criteria);
+    expect(found.map((i) => i.listing.sourceId)).toEqual([ok.sourceId]);
+  });
+});
