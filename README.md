@@ -60,6 +60,7 @@ Variables de entorno de la API:
 | `MISSION_TIMEOUT_MS` | Plazo de la misión. Por omisión 120000 con la muestra y 300000 con el investigador. |
 | `LEASEME_MCP_TOKENS` | Tokens del conector MCP, separados por coma. Con al menos uno se monta `/mcp` (ver `api/mcp/README.md`); sin ninguno la ruta no existe. |
 | `LEASEME_TOPE_DIARIO_USD` | Tope de gasto diario del conector MCP: cada misión lanzada desde ahí aparta 0.50 USD. Por omisión 25. Se cuenta en memoria y en hora de CDMX. |
+| `SUPABASE_URL`, `SUPABASE_KEY` | Con las dos, lanzar una misión (`POST /missions`) pide una sesión de Supabase Auth (`Authorization: Bearer`). La llave es la publicable. Leer misiones y sus eventos no la pide: los ids no se adivinan. |
 
 En Railway: `npm run start -w api`.
 
@@ -70,6 +71,7 @@ Van en `web/.env.local` (hay un ejemplo en `web/.env.example`).
 | Variable | Para qué |
 |---|---|
 | `VITE_API_URL` | Vacía: usa la misión grabada. Con una URL: habla con la API. |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` | Con las dos, la app pide iniciar sesión con correo y contraseña (Supabase Auth) y manda el token al lanzar misiones. Sin ellas, la app queda abierta. |
 | `VITE_MAP_STYLE` | Opcional. URL de un estilo de MapLibre. Con `blank` usa un fondo liso que no necesita red. Por omisión usa el estilo Positron de OpenFreeMap. |
 
 Ninguna llave de API vive en el navegador. Las de Firecrawl, Google Routes, Mapbox y Anthropic son de la API.
