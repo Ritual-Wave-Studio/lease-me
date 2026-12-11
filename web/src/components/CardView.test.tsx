@@ -51,6 +51,32 @@ describe("CardView", () => {
     );
   });
 
+  it("Resumen muestra la seguridad de la colonia con su número y la fuente", () => {
+    const c = card({
+      safety: {
+        level: "alta",
+        colonia: "Roma Norte",
+        alcaldia: "CUAUHTEMOC",
+        crimes: 1380,
+        ratePer10k: 1906.3,
+        period: "2024",
+        crimeTypes: "robos y lesiones",
+        source: "Fiscalía CDMX",
+      },
+    });
+    const panel = show(c);
+    const stat = within(panel).getByRole("group", { name: "Seguridad" });
+    expect(stat).toHaveTextContent("Alta");
+    expect(stat).toHaveTextContent("1,380 delitos en 2024");
+    expect(stat).toHaveTextContent("Roma Norte");
+    expect(within(panel).getByText(/Fiscalía CDMX/)).toBeInTheDocument();
+  });
+
+  it("sin datos de seguridad lo dice en vez de inventar", () => {
+    const panel = show(card({ safety: null }));
+    expect(within(panel).getByRole("group", { name: "Seguridad" })).toHaveTextContent("Sin datos");
+  });
+
   it("Resumen da los tres datos clave: trayecto más largo, entrada y vida cerca", () => {
     const c = card({
       commutes: [commute({ minutes: 22 }), commute({ anchorId: "a2", mode: "transit", minutes: 29 })],

@@ -10,6 +10,7 @@ import type {
   MissionEvent,
   MissionResult,
   Mode,
+  Safety,
   Poi,
   Zones,
 } from "@leaseme/shared";
@@ -79,6 +80,12 @@ export interface RouteQuery {
 export interface RouteProvider {
   readonly label: string;
   route(query: RouteQuery): Promise<RouteEstimate>;
+}
+
+export interface SafetyProvider {
+  readonly label: string;
+  /** Seguridad de la colonia que contiene el punto, o nulo si no se sabe. */
+  at(point: LatLng): Safety | null;
 }
 
 export interface PoiProvider {

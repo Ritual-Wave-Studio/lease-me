@@ -71,6 +71,23 @@ describe("runMission", () => {
     expect(store.result("m1")!.status).toBe("done");
   });
 
+  it("con índice de seguridad, cada carta trae la de su colonia; sin él, nada", async () => {
+    const safety = { level: "media" as const, colonia: "Narvarte Poniente", alcaldia: "BENITO JUAREZ", crimes: 50, ratePer10k: 60, period: "2024", crimeTypes: "robos", source: "prueba" };
+    const withIndex = setup([sample()], { safety: { label: "prueba", at: () => safety } });
+    const [ready] = ofType(await withIndex.run(), "card_ready");
+    expect(ready.payload.card.safety).toEqual(safety);
+    const without = setup([sample()]);
+    const [plain] = ofType(await without.run(), "card_ready");
+    expect(plain.payload.card.safety).toBeNull();
+  });
+
+  it("si el índice de seguridad falla, la carta sale sin ese dato y la misión sigue", async () => {
+    const broken = setup([sample()], { safety: { label: "roto", at: () => { throw new Error("boom"); } } });
+    const events = await broken.run();
+    expect(ofType(events, "card_ready")[0].payload.card.safety).toBeNull();
+    expect(events.at(-1)?.type).toBe("mission_done");
+  });
+
   it("solo reporta anuncios que cumplen recámaras, baños, m² y presupuesto", async () => {
     const ok = sample();
     const { run } = setup([

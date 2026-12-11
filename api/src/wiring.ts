@@ -6,11 +6,12 @@ import { estimateRoutes } from "./adapters/estimateRoutes";
 import { mapboxRoutes, mapboxZones } from "./adapters/mapbox";
 import { mapboxPois } from "./adapters/mapboxPois";
 import { overpassPois } from "./adapters/overpassPois";
+import { safetyIndex } from "./adapters/safetyIndex";
 import { jacobsAgents } from "./adapters/jacobsAgents";
 import { nominatimGeocoder } from "./adapters/nominatimGeocoder";
 import { supabaseAuth } from "./adapters/supabaseAuth";
 import { gastoDiario } from "./mcp/servicio";
-import type { ListingSource, PoiProvider, RouteProvider, Verifier, ZoneProvider } from "./ports";
+import type { ListingSource, PoiProvider, SafetyProvider, RouteProvider, Verifier, ZoneProvider } from "./ports";
 
 type Env = Record<string, string | undefined>;
 
@@ -66,4 +67,9 @@ export function poiProvider(env: Env): PoiProvider {
   if (env.POIS === "none") return noPois;
   const osm = overpassPois();
   return env.MAPBOX_TOKEN ? mapboxPois({ token: env.MAPBOX_TOKEN, fallback: osm }) : osm;
+}
+
+/** Seguridad por colonia con los datos incluidos en api/data. SAFETY=none la apaga. */
+export function safetyProvider(env: Env): SafetyProvider | undefined {
+  return env.SAFETY === "none" ? undefined : safetyIndex();
 }
