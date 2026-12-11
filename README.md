@@ -38,7 +38,7 @@ Cada dependencia externa entra por un puerto (`api/src/ports.ts`) y hoy tiene un
 
 | Puerto | Adaptador de hoy | Lo que sigue |
 |---|---|---|
-| Anuncios | Catálogo de muestra: anuncios inventados de 27 colonias, siempre los mismos. | El agente investigador, que lee portales reales. |
+| Anuncios | Catálogo de muestra: anuncios inventados de 27 colonias, siempre los mismos. Con `JACOBS_MCP_URL` y `JACOBS_MCP_TOKEN`, los agentes de `api/agents` (Explorador, Lector y Verificador) leen portales reales con el investigador; ese camino está probado con respuestas simuladas, falta correrlo en vivo. | Coordenadas reales: hoy cada anuncio real se ubica cerca del centro de su colonia. |
 | Trayectos | Estimación por distancia. El tráfico es aproximado, no medido. | Google Routes. |
 | Zonas | Círculos por ancla, marcados como aproximados. | Isócronas de Mapbox. |
 | Lugares cercanos | OpenStreetMap vía Overpass, sin llave. Si no responde, las cartas salen sin lugares y la misión lo dice. | |
@@ -54,6 +54,9 @@ Variables de entorno de la API:
 | `CORS_ORIGIN` | Orígenes del front permitidos, separados por coma. Vacía: cualquiera. |
 | `MISSION_STEP_MS` | Pausa entre eventos de la misión, para poder seguirla en pantalla. Por omisión 250. |
 | `POIS` | Con `none` no consulta lugares cercanos. |
+| `JACOBS_MCP_URL`, `JACOBS_MCP_TOKEN` | Con las dos, los anuncios salen del investigador y no del catálogo de muestra. Se buscan hasta 6 colonias por misión. |
+| `LISTINGS_FACEBOOK` | Con `1` suma Facebook Marketplace como quinta fuente. |
+| `MISSION_TIMEOUT_MS` | Plazo de la misión. Por omisión 120000 con la muestra y 300000 con el investigador. |
 
 En Railway: `npm run start -w api`.
 

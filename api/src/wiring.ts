@@ -1,0 +1,22 @@
+import { crearClienteJacobs } from "../agents/src/jacobs.ts";
+import { catalogSource } from "./adapters/catalogSource";
+import { jacobsAgents } from "./adapters/jacobsAgents";
+import type { ListingSource, Verifier } from "./ports";
+
+type Env = Record<string, string | undefined>;
+
+/**
+ * Quién busca y verifica los anuncios. Con JACOBS_MCP_URL y JACOBS_MCP_TOKEN, los agentes
+ * que llaman a Jacobs; sin ellos, el catálogo de muestra y las reglas locales.
+ */
+export function listingAgents(env: Env): { source: ListingSource; verifier?: Verifier; timeoutMs: number } {
+  const catalog = catalogSource();
+  const timeout = Number(env.MISSION_TIMEOUT_MS);
+  if (!env.JACOBS_MCP_URL || !env.JACOBS_MCP_TOKEN) {
+    return { source: catalog, timeoutMs: timeout > 0 ? timeout : 120_000 };
+  }
+  const jacobs = crearClienteJacobs({ url: env.JACOBS_MCP_URL, token: env.JACOBS_MCP_TOKEN });
+  const agents = jacobsAgents({ jacobs, colonias: catalog.colonias(), facebook: env.LISTINGS_FACEBOOK === "1" });
+  // Leer portales en vivo tarda: Lamudi llega a 40 s por consulta.
+  return { ...agents, timeoutMs: timeout > 0 ? timeout : 300_000 };
+}
