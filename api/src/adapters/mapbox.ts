@@ -101,31 +101,31 @@ interface Feature {
   geometry: { type: string; coordinates: number[][][] };
 }
 
-const ISOCHRONE_MAX_MIN = 60;
-
 export function mapboxZones(opts: Opts): ZoneProvider {
   const doFetch = opts.fetch ?? fetch;
   const now = opts.now ?? Date.now;
 
-  /** Isócronas de un ancla para cada contorno pedido (todos ≤ 60 min), o nulo si no hay. */
-  async function isochrones(a: Anchor, contours: number[]): Promise<MultiPolygon[] | null> {
+  /** Isócronas de un ancla al ideal y al máximo, o nulo si no hay. */
+  async function isochrones(a: Anchor, ideal: number, max: number): Promise<[MultiPolygon, MultiPolygon] | null> {
     const profile = PROFILE[a.mode];
     if (!profile) return null;
     const url = new URL(`${BASE}/isochrone/v1/mapbox/${profile}/${a.lng},${a.lat}`);
-    url.searchParams.set("contours_minutes", contours.join(","));
+    url.searchParams.set("contours_minutes", `${ideal},${max}`);
     url.searchParams.set("polygons", "true");
     url.searchParams.set("denoise", "1");
-    if (a.mode === "car") url.searchParams.set("depart_at", `${nextWeekday(now(), TUESDAY)}T${hhmm(toMinutes(a.arriveAt) - contours[0])}`);
+    if (a.mode === "car") url.searchParams.set("depart_at", `${nextWeekday(now(), TUESDAY)}T${hhmm(toMinutes(a.arriveAt) - ideal)}`);
     url.searchParams.set("access_token", opts.token);
     try {
       const res = await doFetch(url, { signal: AbortSignal.timeout(8_000) });
       if (!res.ok) return null;
       const features = ((await res.json()) as { features?: Feature[] }).features ?? [];
-      const shapes = contours.map((min) => {
+      const shape = (min: number): MultiPolygon | null => {
         const f = features.find((x) => x.properties?.contour === min && x.geometry?.type === "Polygon");
         return f ? [f.geometry.coordinates as [number, number][][]] : null;
-      });
-      return shapes.every(Boolean) ? (shapes as MultiPolygon[]) : null;
+      };
+      const i = shape(ideal);
+      const m = shape(max);
+      return i && m ? [i, m] : null;
     } catch {
       return null;
     }
@@ -133,21 +133,23 @@ export function mapboxZones(opts: Opts): ZoneProvider {
 
   return {
     async zones(anchors, idealMin, maxMin) {
-      // Una isócrona llega a 60 minutos como mucho: lo que pase de ahí va con círculo aproximado.
-      const ideal = Math.round(idealMin);
-      const max = Math.max(ideal + 1, Math.round(maxMin));
-      const contours = [ideal, max].filter((m) => m <= ISOCHRONE_MAX_MIN);
-      const results = await Promise.all(
-        anchors.map((a) => (contours.length > 0 ? isochrones(a, contours) : Promise.resolve(null))),
-      );
+      // Una isócrona llega a 60 minutos como mucho.
+      const ideal = Math.min(60, Math.round(idealMin));
+      const max = Math.min(60, Math.max(ideal + 1, Math.round(maxMin)));
+      const results = await Promise.all(anchors.map((a) => isochrones(a, ideal, max)));
       const approximateAnchorIds: string[] = [];
       const idealShapes: MultiPolygon[] = [];
       const maxShapes: MultiPolygon[] = [];
       anchors.forEach((a, i) => {
         const got = results[i];
-        idealShapes.push(got ? got[0] : anchorDisk(a, idealMin));
-        maxShapes.push(got && got[1] ? got[1] : anchorDisk(a, maxMin));
-        if (!got || !got[1]) approximateAnchorIds.push(a.id);
+        if (got) {
+          idealShapes.push(got[0]);
+          maxShapes.push(got[1]);
+        } else {
+          approximateAnchorIds.push(a.id);
+          idealShapes.push(anchorDisk(a, idealMin));
+          maxShapes.push(anchorDisk(a, maxMin));
+        }
       });
       return { ...combineZones(idealShapes, maxShapes), approximateAnchorIds };
     },

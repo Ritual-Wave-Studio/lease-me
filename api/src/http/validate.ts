@@ -7,7 +7,7 @@ const CHIP_IDS: ChipId[] = ["pet_small", "pet_large", "furnished", "parking", "t
 const CHIP_STATES: ChipState[] = ["off", "nice", "must"];
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MAX_ANCHORS = 6;
-const MAX_MINUTES = 120;
+const MAX_MINUTES = 60;
 const MIN_IDEAL = 5;
 const MAX_TEXT = 80;
 

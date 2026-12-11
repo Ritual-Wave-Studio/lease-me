@@ -49,9 +49,9 @@ describe("reducer", () => {
     expect(s.criteria.maxMin).toBe(45);
   });
 
-  it("deja subir el máximo hasta 2 horas y ahí lo topa", () => {
-    expect(reducer(initialState, { type: "setCriteria", patch: { maxMin: 90 } }).criteria.maxMin).toBe(90);
-    expect(reducer(initialState, { type: "setCriteria", patch: { maxMin: 150 } }).criteria.maxMin).toBe(120);
+  it("topa el máximo en 60 minutos", () => {
+    const s = reducer(initialState, { type: "setCriteria", patch: { maxMin: 90 } });
+    expect(s.criteria.maxMin).toBe(60);
   });
 
   it("sube el máximo cuando el ideal lo alcanza", () => {

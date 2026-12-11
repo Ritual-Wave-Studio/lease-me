@@ -55,7 +55,7 @@ export type Action =
   | { type: "openDuel"; a: string; b: string }
   | { type: "closeDuel" };
 
-const MAX_COMMUTE_CAP = 120;
+const MAX_COMMUTE_CAP = 60;
 const MIN_GAP = 5;
 const NEXT_CHIP: Record<ChipState, ChipState> = { off: "nice", nice: "must", must: "off" };
 
