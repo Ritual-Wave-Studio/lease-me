@@ -4,6 +4,8 @@
 export interface DailyLimits {
   /** Aparta una misión para `who`. Dice qué tope se alcanzó, o "ok". */
   take(who: string): "ok" | "user" | "global";
+  /** Devuelve una búsqueda apartada que al final no se lanzó. */
+  give(who: string): void;
 }
 
 const dayCdmx = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
@@ -27,6 +29,11 @@ export function dailyLimits(opts: { perUser: number; perDay: number; now?: () =>
       byUser.set(who, mine + 1);
       total += 1;
       return "ok";
+    },
+    give(who) {
+      const mine = byUser.get(who) ?? 0;
+      if (mine > 0) byUser.set(who, mine - 1);
+      if (total > 0) total -= 1;
     },
   };
 }

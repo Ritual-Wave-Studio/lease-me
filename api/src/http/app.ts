@@ -101,9 +101,9 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     const body = parseBody(request.body);
     const criteriaIn = parseCriteria(body.criteria);
     const anchorsIn = parseAnchors(body.anchors);
+    // Con sesión cuenta por usuario; sin ella, por dirección IP.
+    const who = (user && subject(user)) || user || `ip:${request.ip}`;
     if (limits) {
-      // Con sesión cuenta por usuario; sin ella, por dirección IP.
-      const who = (user && subject(user)) || user || `ip:${request.ip}`;
       const taken = limits.take(who);
       if (taken !== "ok") {
         const error =
@@ -115,6 +115,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     }
     const missionId = launch(anchorsIn, criteriaIn);
     if (!missionId) {
+      limits?.give(who); // no arrancó: no cuenta como búsqueda del día
       return reply.code(429).send({ error: "Hay demasiadas misiones en curso. Intenta en un momento." });
     }
     if (key) {

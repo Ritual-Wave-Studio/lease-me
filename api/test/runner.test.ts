@@ -418,6 +418,22 @@ describe("runMission", () => {
     });
   });
 
+  it("dos pedidos del mismo detalle a la vez leen la página una sola vez", async () => {
+    const item = sample({ lat: 19.39 });
+    const details = cardDetails();
+    const { run } = setup([], { detailsOnDemand: true, details, source: { label: "x", colonias: () => [NARVARTE], search: async () => [item] } });
+    const [ready] = ofType(await run(), "card_ready");
+    let reads = 0;
+    const deps = { source: { label: "x", colonias: () => [], search: async () => [], enrich: async (items: SourceListing[]) => {
+      reads += 1;
+      await new Promise((r) => setTimeout(r, 5));
+      return items;
+    } }, details };
+    const [a, b] = await Promise.all([readCardDetail(deps, "m1", ready.payload.card.id), readCardDetail(deps, "m1", ready.payload.card.id)]);
+    expect(reads).toBe(1);
+    expect(a?.id).toBe(b?.id);
+  });
+
   it("no ofrece anuncios que alguien marcó como rentados", async () => {
     const libre = sample();
     const rentado = sample();

@@ -39,7 +39,23 @@ export function cardDetails(maxMissions = 200): CardDetails {
  * Lee la página del anuncio de una carta y la vuelve a armar con lo nuevo. Los trayectos,
  * lugares y seguridad se quedan como estaban. Nulo si la misión o la carta no existen.
  */
-export async function readCardDetail(
+// Lecturas en curso: dos clics seguidos en la misma carta esperan la misma lectura (se paga una vez).
+const inFlight = new Map<string, Promise<Card | null>>();
+
+export function readCardDetail(
+  deps: { source: ListingSource; details?: CardDetails; log?: (error: unknown) => void },
+  missionId: string,
+  cardId: string,
+): Promise<Card | null> {
+  const key = `${missionId}\n${cardId}`;
+  const pending = inFlight.get(key);
+  if (pending) return pending;
+  const run = readOnce(deps, missionId, cardId).finally(() => inFlight.delete(key));
+  inFlight.set(key, run);
+  return run;
+}
+
+async function readOnce(
   deps: { source: ListingSource; details?: CardDetails; log?: (error: unknown) => void },
   missionId: string,
   cardId: string,
