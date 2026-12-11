@@ -1,0 +1,12 @@
+{
+  "name": "@leaseme/agents",
+  "private": true,
+  "type": "module",
+  "description": "Agentes de la misión de Leaseme que llaman a Jacobs (Explorador, Lector, Verificador), modelos vía OpenRouter y el asistente de la misión.",
+  "scripts": {
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "zod": "^4.1.0"
+  }
+}
