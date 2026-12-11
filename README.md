@@ -6,14 +6,32 @@ Al final te deja un mensaje listo por cada depa que te gustó. Tú lo envías: l
 
 Proyecto del Deskathon 2026.
 
+## Pruébalo
+
+- App: https://web-production-47526042.up.railway.app
+- API: https://api-production-4184440d.up.railway.app
+
+Si la app pide iniciar sesión, los jueces tienen una cuenta propia; sus datos se entregan aparte y no están en este repo.
+
+Recorrido sugerido:
+
+1. **Lugares.** Busca por nombre los lugares a los que vas seguido (la oficina, la escuela) y ajusta cuánto aguantas de trayecto. El mapa dibuja la zona dorada (cerca) y la zona azul (más lejos y más barata) con el tráfico de hora pico.
+2. **Ficha.** Presupuesto, recámaras y lo que te gustaría o es indispensable.
+3. **Misión.** Los agentes leen anuncios de varios portales, los ubican y descartan repetidos o sospechosos. Se ve en vivo.
+4. **Cartas.** Filtra por zona dorada o azul. Cada carta trae trayecto con y sin tráfico, costo de entrada, lugares cerca (súper, farmacia, hospital, escuela, gimnasio, transporte y más), seguridad de la colonia y lo que el anuncio no dice.
+5. **Duelo.** Pon dos cartas frente a frente.
+6. **Expediente.** El mensaje listo para cada depa que te gustó, con las preguntas pendientes. Lo envías tú.
+
+Las misiones viven en memoria: un redespliegue las borra.
+
 ## Qué hay en este repo
 
 | Carpeta | Qué es |
 |---|---|
-| `web/` | El front: React, TypeScript y Vite. Cinco pantallas: Lugares, Ficha, Misión, Cartas y Expediente. |
+| `web/` | El front: React, TypeScript y Vite. Pantallas: Lugares, Ficha, Misión, Cartas (con el Duelo) y Expediente. |
 | `shared/` | Tipos del contrato entre front y API, y las reglas puras (match, tráfico, mediana, zonas, costo de entrada). Lo usan los dos lados. |
 | `fixtures/` | Una misión grabada con datos inventados, para que el front funcione sin API. |
-| `api/` | La API (Node, TypeScript, Fastify): zonas, misiones, eventos en vivo y repetición. |
+| `api/` | La API (Node, TypeScript, Fastify): zonas, misiones, eventos en vivo y repetición. Dentro, `api/agents/` (los agentes que leen portales) y `api/mcp/` (conector MCP para usar Leaseme desde un asistente). |
 | `deska/` | Panel "Mis depas" para Deska y el script que lleva las cartas de una misión al panel. Ver `deska/README.md`. |
 | `docs/` | Spec y plan de implementación. |
 
@@ -35,11 +53,11 @@ Sin configurar nada, el front reproduce la misión grabada de `fixtures/mission-
 
 Para que el front use la API en vez de la misión grabada, levántala y pon `VITE_API_URL=http://localhost:3000` en `web/.env.local`.
 
-Cada dependencia externa entra por un puerto (`api/src/ports.ts`) y hoy tiene un adaptador que no necesita llaves:
+Cada dependencia externa entra por un puerto (`api/src/ports.ts`) y cae a un adaptador sin llaves cuando falta la suya:
 
 | Puerto | Adaptador de hoy | Lo que sigue |
 |---|---|---|
-| Anuncios | Catálogo de muestra: anuncios inventados de 27 colonias, siempre los mismos. Con `JACOBS_MCP_URL` y `JACOBS_MCP_TOKEN`, los agentes de `api/agents` (Explorador, Lector y Verificador) leen portales reales con el investigador; ese camino está probado con respuestas simuladas, falta correrlo en vivo. | Probarlo en vivo. Los anuncios reales se ubican por su dirección (Nominatim, sin llave); si no traen dirección, cerca del centro de su colonia. Si al listado le falta precio, m², recámaras o baños, se lee la página del anuncio antes de descartarlo. |
+| Anuncios | Catálogo de muestra: anuncios inventados de 27 colonias, siempre los mismos. Con `JACOBS_MCP_URL` y `JACOBS_MCP_TOKEN`, los agentes de `api/agents` (Explorador, Lector y Verificador) leen portales reales con el investigador. | Los anuncios reales se ubican por su dirección (Nominatim, sin llave); si no traen dirección, cerca del centro de su colonia. Si al listado le falta precio, m², recámaras o baños, se lee la página del anuncio antes de descartarlo. |
 | Trayectos | Con `MAPBOX_TOKEN`, Mapbox Directions: en auto, con tráfico de un martes típico (`driving-traffic`) contra sin tráfico (`driving`); a pie y en bici, sus perfiles. Transporte público y cualquier fallo caen a la estimación por distancia. Sin token, todo es estimado. | |
 | Zonas | Con `MAPBOX_TOKEN`, isócronas de Mapbox (hasta 60 min; en auto con tráfico a la hora de salida). Transporte público y fallos usan el círculo y se marcan aproximados. Sin token, círculos. | |
 | Lugares cercanos | Con `MAPBOX_TOKEN`, búsqueda por categoría de Mapbox (se cobra por consulta, unas 10 por depa); si no responde, OpenStreetMap vía Overpass. Si nada responde, las cartas salen sin lugares y la misión lo dice. | |
@@ -63,7 +81,7 @@ Variables de entorno de la API:
 | `MISSION_TIMEOUT_MS` | Plazo de la misión. Por omisión 120000 con la muestra y 300000 con el investigador. |
 | `LEASEME_MCP_TOKENS` | Tokens del conector MCP, separados por coma. Con al menos uno se monta `/mcp` (ver `api/mcp/README.md`); sin ninguno la ruta no existe. |
 | `LEASEME_TOPE_DIARIO_USD` | Tope de gasto diario del conector MCP: cada misión lanzada desde ahí aparta 0.50 USD. Por omisión 25. Se cuenta en memoria y en hora de CDMX. |
-| `MAPBOX_TOKEN` | Token de Mapbox para trayectos e isócronas. Puede ser uno secreto (`sk.`): se queda en el servidor. |
+| `MAPBOX_TOKEN` | Token de Mapbox para trayectos, isócronas y lugares cercanos. Puede ser uno secreto (`sk.`): se queda en el servidor. |
 | `SUPABASE_URL`, `SUPABASE_KEY` | Con las dos, lanzar una misión (`POST /missions`) pide una sesión de Supabase Auth (`Authorization: Bearer`). La llave es la publicable. Leer misiones y sus eventos no la pide: los ids no se adivinan. |
 
 En Railway: `npm run start -w api`.
