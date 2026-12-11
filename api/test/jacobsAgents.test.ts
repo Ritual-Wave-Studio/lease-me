@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BuscarAnunciosIn, JacobsAnuncio, LeerAnuncioIn, SenalesRiesgoIn } from "../agents/src/contrato-jacobs.ts";
 import type { ClienteJacobs } from "../agents/src/jacobs.ts";
-import { jacobsAgents } from "../src/adapters/jacobsAgents";
+import { factsFromText, jacobsAgents } from "../src/adapters/jacobsAgents";
 import type { Colonia } from "../src/ports";
 import { criteria } from "./helpers";
 
@@ -395,5 +395,35 @@ describe("jacobsAgents · ubicación", () => {
   it("sin caché delante del investigador, no hay cachedAmong", () => {
     const { source } = jacobsAgents({ jacobs: fake({ byPortal: {} }).jacobs, colonias: [ROMA] });
     expect(source.cachedAmong).toBeUndefined();
+  });
+});
+
+describe("deseos desde el título", () => {
+  it("si el campo no lo dice pero el título sí, la carta lo toma del título", async () => {
+    const a = anuncio({ title: "Depa amueblado pet friendly en Roma", furnished: null, petsAllowed: null });
+    const { source } = jacobsAgents({ jacobs: fake({ byPortal: { inmuebles24: [a] } }).jacobs, colonias: [ROMA] });
+    const [item] = await source.search(ROMA, criteria);
+    expect(item.facts).toMatchObject({ furnished: "yes", pet_small: "yes" });
+  });
+});
+
+describe("factsFromText", () => {
+  it("lee deseos del título y del texto del listado", () => {
+    const { facts } = factsFromText("Depa amueblado pet friendly con terraza y elevador, sin aval");
+    expect(facts).toMatchObject({ furnished: "yes", pet_small: "yes", terrace: "yes", elevator: "yes", no_aval: "yes" });
+  });
+  it("entiende las negaciones comunes", () => {
+    const { facts } = factsFromText("No se aceptan mascotas. Sin amueblar. Requiere aval");
+    expect(facts).toMatchObject({ pet_small: "no", pet_large: "no", furnished: "no", no_aval: "no" });
+  });
+  it("semi amueblado no cuenta como amueblado y lo que no se menciona no se inventa", () => {
+    const { facts } = factsFromText("Departamento semi amueblado en Narvarte");
+    expect(facts.furnished).toBeUndefined();
+    expect(Object.keys(facts)).toEqual([]);
+  });
+  it("planta baja cuenta como elevador o planta baja, y guarda la frase como cita", () => {
+    const { facts, quotes } = factsFromText("Casa en planta baja con jardín");
+    expect(facts).toMatchObject({ elevator: "yes", terrace: "yes" });
+    expect(quotes.elevator).toMatch(/planta baja/i);
   });
 });

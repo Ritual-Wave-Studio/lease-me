@@ -139,6 +139,36 @@ export function outsideCdmx(a: JacobsAnuncio): boolean {
   return texts.some((text) => !!text && text.split(",").slice(1).some((part) => ELSEWHERE.has(plain(part))));
 }
 
+/** Frases del título o del texto del listado que dicen un deseo (sin leer la página). El "no" va primero. */
+const TEXT_RULES: { chip: ChipId; value: "yes" | "no"; re: RegExp }[] = [
+  { chip: "pet_small", value: "no", re: /\b(no se aceptan mascotas|no (?:acepta|admite)n? mascotas|no mascotas|sin mascotas)\b/ },
+  { chip: "pet_small", value: "yes", re: /\b(pet ?friendly|(?:se )?aceptan? mascotas|mascotas bienvenidas|admite mascotas)\b/ },
+  { chip: "furnished", value: "no", re: /\b(sin amueblar|sin muebles|no amueblad[oa])\b/ },
+  { chip: "furnished", value: "yes", re: /(?<!semi[ -]?)\b(amueblad[oa]s?|furnished)\b/ },
+  { chip: "terrace", value: "yes", re: /\b(terraza|jardin|roof ?garden|roof ?top)\b/ },
+  { chip: "elevator", value: "yes", re: /\b(elevador|ascensor|planta baja)\b/ },
+  { chip: "no_aval", value: "no", re: /\b(con aval|requiere aval|se requiere aval|aval obligatorio)\b/ },
+  { chip: "no_aval", value: "yes", re: /\b(sin aval|no (?:se )?requiere aval|sin fiador)\b/ },
+  { chip: "parking", value: "yes", re: /\b(estacionamiento|cajon(?:es)? de estacionamiento)\b/ },
+];
+
+export function factsFromText(text: string): { facts: Partial<ChipFacts>; quotes: Partial<Record<ChipId, string>> } {
+  const facts: Partial<ChipFacts> = {};
+  const quotes: Partial<Record<ChipId, string>> = {};
+  const flat = plain(text).replace(/[-–]/g, " ");
+  // "semi amueblado" no es amueblado: se quita antes de buscar.
+  const cleaned = flat.replace(/\bsemi ?amueblad[oa]s?\b/g, " ");
+  for (const rule of TEXT_RULES) {
+    if (facts[rule.chip]) continue;
+    const m = rule.re.exec(cleaned);
+    if (!m) continue;
+    facts[rule.chip] = rule.value;
+    quotes[rule.chip] = m[1];
+  }
+  if (facts.pet_small === "no") facts.pet_large = "no";
+  return { facts, quotes };
+}
+
 /** Sin precio, m², recámaras o baños no se puede comparar contra la ficha: el anuncio no entra. */
 export function toSourceListing({ anuncio: a, colonia, point }: Original): SourceListing | null {
   if (a.price === null || a.m2 === null || a.beds === null || a.baths === null) return null;
@@ -158,6 +188,13 @@ export function toSourceListing({ anuncio: a, colonia, point }: Original): Sourc
   for (const chip of Object.keys(facts) as ChipId[]) {
     const quote = a.evidence.find((e) => e.field === CHIP_FIELD[chip] && e.value !== "no_dice")?.quote;
     if (quote) quotes[chip] = quote;
+  }
+  // Lo que los campos no dicen, a veces lo dice el título o el texto del listado (sin costo).
+  const fromText = factsFromText(`${a.title ?? ""}. ${a.description ?? ""}`);
+  for (const chip of Object.keys(fromText.facts) as ChipId[]) {
+    if (facts[chip]) continue;
+    facts[chip] = fromText.facts[chip];
+    if (fromText.quotes[chip]) quotes[chip] = fromText.quotes[chip];
   }
 
   return {

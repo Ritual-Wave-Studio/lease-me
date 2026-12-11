@@ -35,8 +35,8 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 /** La API de Lease.me: zonas, misiones, eventos en vivo y repetición. */
 export function buildApp(deps: AppDeps): FastifyInstance {
-  // trustProxy 1: en Railway todo llega por un salto de proxy; se toma la IP que él agrega (no la que mande el cliente).
-  const app = Fastify({ logger: deps.logger ?? false, bodyLimit: 64 * 1024, trustProxy: 1 });
+  // En Railway todo llega por su proxy interno: se confía solo en direcciones privadas y se toma la IP que él agrega.
+  const app = Fastify({ logger: deps.logger ?? false, bodyLimit: 64 * 1024, trustProxy: "127.0.0.1/8,::1/128,10.0.0.0/8,100.64.0.0/10,172.16.0.0/12,192.168.0.0/16,fd00::/8" });
   const { store } = deps;
   const maxRunning = deps.maxRunning ?? 10;
   const replayMaxGapMs = deps.replayMaxGapMs ?? 1500;
