@@ -60,7 +60,7 @@ Cada dependencia externa entra por un puerto (`api/src/ports.ts`) y cae a un ada
 | Anuncios | Catálogo de muestra: anuncios inventados de 27 colonias, siempre los mismos. Con `JACOBS_MCP_URL` y `JACOBS_MCP_TOKEN`, los agentes de `api/agents` (Explorador, Lector y Verificador) leen portales reales con el investigador. | Los anuncios reales se ubican por su dirección (Nominatim, sin llave); si no traen dirección, cerca del centro de su colonia. Si al listado le falta precio, m², recámaras o baños, se lee la página del anuncio antes de descartarlo. |
 | Trayectos | Con `MAPBOX_TOKEN`, Mapbox Directions: en auto, con tráfico de un martes típico (`driving-traffic`) contra sin tráfico (`driving`); a pie y en bici, sus perfiles. Transporte público y cualquier fallo caen a la estimación por distancia. Sin token, todo es estimado. | |
 | Zonas | Con `MAPBOX_TOKEN`, isócronas de Mapbox (hasta 60 min; en auto con tráfico a la hora de salida). Transporte público y fallos usan el círculo y se marcan aproximados. Sin token, círculos. | |
-| Lugares cercanos | Con `MAPBOX_TOKEN`, búsqueda por categoría de Mapbox (se cobra por consulta, unas 10 por depa); si no responde, OpenStreetMap vía Overpass. Si nada responde, las cartas salen sin lugares y la misión lo dice. | |
+| Lugares cercanos | Archivo incluido `api/data/lugares-cdmx.json`: unos 33 mil lugares de la CDMX de [Overture Maps](https://overturemaps.org) (places, CDLA-Permissive-2.0), generado con `api/data/scripts/lugares.py`. No cuesta por consulta. Con `MAPBOX_TOKEN`, el transporte se pide a Mapbox (una consulta por depa), porque en el archivo hay pocas estaciones. | |
 | Seguridad | Archivo incluido `api/data/seguridad-colonias.json`: carpetas de investigación de la Fiscalía de la CDMX ([datos abiertos](https://datos.cdmx.gob.mx/dataset/carpetas-de-investigacion-fgj-de-la-ciudad-de-mexico)) de 2024, ya agregadas por colonia en [jjsantos01/delitos-colonias](https://github.com/jjsantos01/delitos-colonias), con población del IECM 2022. Cuenta solo delitos violentos contra personas (robos con violencia sin contar negocios, homicidios, lesiones intencionales, violación, abuso sexual y secuestro), por cada 10 mil habitantes. Baja es la mitad más tranquila de la ciudad y alta el 10 % más violento. En la ficha, "Evitar colonias muy violentas" (apagada por omisión) hace que la misión no busque en las de incidencia alta. | |
 | Misiones | En memoria: se pierden al reiniciar. | Postgres. |
 
@@ -73,13 +73,14 @@ Variables de entorno de la API:
 | `PORT`, `HOST` | Dónde escucha. Por omisión `0.0.0.0:3000`. |
 | `CORS_ORIGIN` | Orígenes del front permitidos, separados por coma. Vacía: cualquiera. |
 | `MISSION_STEP_MS` | Pausa entre eventos de la misión, para poder seguirla en pantalla. Por omisión 250. |
-| `POIS` | Con `none` no consulta lugares cercanos. |
 | `SAFETY` | Con `none` las cartas salen sin seguridad. |
 | `JACOBS_MCP_URL`, `JACOBS_MCP_TOKEN` | Con las dos, los anuncios salen del investigador y no del catálogo de muestra. Se buscan hasta 10 colonias por misión, mitad en la zona dorada y mitad en la azul, de las colonias pobladas de toda la CDMX (las de más rentas primero). Se descartan los anuncios que dicen ser de otro estado. Lamudi y Trovit solo se consultan si los otros portales traen menos de 10 anuncios, y la página de un anuncio se lee solo si quedó dentro de tu tiempo máximo. |
 | `GEOCODER` | Con `none` no ubica por dirección: todo anuncio real queda cerca del centro de su colonia. |
 | `LISTINGS_FACEBOOK` | Con `1` suma Facebook Marketplace como quinta fuente. |
 | `LISTINGS_CACHE_DAYS` | Días que se reutiliza una búsqueda de colonia y portal, o la lectura de un anuncio, para cualquier usuario. Por omisión 3; `0` lo apaga. Hoy el caché vive en memoria y un redespliegue lo vacía. |
 | `DETAILS` | Con el investigador, la página de cada anuncio se lee al abrir su carta (`POST /missions/:id/cards/:cardId/detail`). Con `mission` se lee durante la misión, como antes. |
+| `POIS` | Por omisión, lugares cercanos del archivo `api/data/lugares-cdmx.json` (Overture Maps, sin costo por consulta) y, con `MAPBOX_TOKEN`, Mapbox solo para transporte. `mapbox` pide todo a Mapbox; `none` los apaga. |
+| `MISSIONS_PER_USER_DAY` / `MISSIONS_PER_DAY` | Topes diarios de búsquedas: 5 por usuario y 50 en total por omisión. Con `0` en ambas, sin topes. |
 | `MISSION_TIMEOUT_MS` | Plazo de la misión. Por omisión 120000 con la muestra y 480000 con el investigador. |
 | `LEASEME_MCP_TOKENS` | Tokens del conector MCP, separados por coma. Con al menos uno se monta `/mcp` (ver `api/mcp/README.md`); sin ninguno la ruta no existe. |
 | `LEASEME_TOPE_DIARIO_USD` | Tope de gasto diario del conector MCP: cada misión lanzada desde ahí aparta 0.50 USD. Por omisión 25. Se cuenta en memoria y en hora de CDMX. |

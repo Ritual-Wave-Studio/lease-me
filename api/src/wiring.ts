@@ -5,6 +5,7 @@ import { catalogSource } from "./adapters/catalogSource";
 import { circleZones } from "./adapters/circleZones";
 import { estimateRoutes } from "./adapters/estimateRoutes";
 import { mapboxRoutes, mapboxZones } from "./adapters/mapbox";
+import { localPois } from "./adapters/localPois";
 import { mapboxPois } from "./adapters/mapboxPois";
 import { overpassPois } from "./adapters/overpassPois";
 import { loadSafety, safetyIndex } from "./adapters/safetyIndex";
@@ -86,11 +87,16 @@ export function geoProviders(env: Env): { routes: RouteProvider; zones: ZoneProv
 
 const noPois: PoiProvider = { label: "sin servicio de lugares", near: async (points) => points.map(() => []) };
 
-/** Lugares cercanos: Mapbox si hay token (OpenStreetMap de respaldo), si no OpenStreetMap. POIS=none los apaga. */
+/**
+ * Lugares cercanos: el archivo de Overture (sin costo por consulta) y, con MAPBOX_TOKEN, Mapbox
+ * solo para transporte, que en el archivo viene incompleto. POIS=mapbox pide todo a Mapbox
+ * (con OpenStreetMap de respaldo) y POIS=none los apaga.
+ */
 export function poiProvider(env: Env): PoiProvider {
   if (env.POIS === "none") return noPois;
-  const osm = overpassPois();
-  return env.MAPBOX_TOKEN ? mapboxPois({ token: env.MAPBOX_TOKEN, fallback: osm }) : osm;
+  if (env.POIS === "mapbox" && env.MAPBOX_TOKEN) return mapboxPois({ token: env.MAPBOX_TOKEN, fallback: overpassPois() });
+  const transit = env.MAPBOX_TOKEN ? mapboxPois({ token: env.MAPBOX_TOKEN, categories: ["transit"] }) : undefined;
+  return localPois({ ...(transit ? { transit } : {}), log: (error) => console.warn(error) });
 }
 
 /** Seguridad por colonia con los datos incluidos en api/data. SAFETY=none la apaga. */

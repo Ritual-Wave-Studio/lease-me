@@ -93,12 +93,17 @@ describe("geoProviders", () => {
 });
 
 describe("poiProvider", () => {
-  it("sin MAPBOX_TOKEN busca lugares en OpenStreetMap", () => {
-    expect(poiProvider({}).label).toMatch(/OpenStreetMap/);
+  it("sin MAPBOX_TOKEN usa el archivo de lugares de Overture, sin costo por consulta", () => {
+    expect(poiProvider({}).label).toMatch(/Overture/);
+    expect(poiProvider({}).label).not.toMatch(/Mapbox/);
   });
 
-  it("con MAPBOX_TOKEN busca lugares en Mapbox", () => {
-    expect(poiProvider({ MAPBOX_TOKEN: "pk.x" }).label).toMatch(/Mapbox/);
+  it("con MAPBOX_TOKEN usa el archivo y Mapbox solo para transporte", () => {
+    expect(poiProvider({ MAPBOX_TOKEN: "pk.x" }).label).toMatch(/Overture.*transporte: Mapbox/);
+  });
+
+  it("POIS=mapbox vuelve a pedir todo a Mapbox", () => {
+    expect(poiProvider({ POIS: "mapbox", MAPBOX_TOKEN: "pk.x" }).label).toBe("Mapbox");
   });
 
   it("POIS=none apaga los lugares", () => {

@@ -38,7 +38,15 @@ function bbox(p: LatLng): string {
  * Lugares cercanos con la búsqueda por categoría de Mapbox (se cobra por consulta).
  * Si ninguna consulta responde, usa el respaldo; si no hay, lanza un error.
  */
-export function mapboxPois(opts: { token: string; fetch?: typeof fetch; fallback?: PoiProvider; gapMs?: number }): PoiProvider {
+export function mapboxPois(opts: {
+  token: string;
+  fetch?: typeof fetch;
+  fallback?: PoiProvider;
+  gapMs?: number;
+  /** Solo estas categorías (cada una es una consulta cobrada). Sin lista, las diez. */
+  categories?: PoiCategory[];
+}): PoiProvider {
+  const wanted = opts.categories ? CATEGORIES.filter(([, c]) => opts.categories!.includes(c)) : CATEGORIES;
   const fetchFn = opts.fetch ?? fetch;
   const gapMs = opts.gapMs ?? DEFAULT_GAP_MS;
   const cache = new Map<string, Poi[]>();
@@ -92,7 +100,7 @@ export function mapboxPois(opts: { token: string; fetch?: typeof fetch; fallback
       const result = await Promise.all(
         points.map(async (point) => {
           const groups = await Promise.all(
-            CATEGORIES.map(([id, category]) =>
+            wanted.map(([id, category]) =>
               lookup(point, id, category).then(
                 (pois) => {
                   answered += 1;
