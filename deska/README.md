@@ -17,7 +17,7 @@ Dos community panels. Van separados porque Deska no deja que un panel con accion
 
 Muestra la web desplegada con `deska.embed`, debajo de una barra con *Recargar* y *Abrir en el navegador*. Pide `signedInEmbeds` para que la sesión se quede entre cargas (en una carpeta cargada funciona desde ya; en el Marketplace, después de que Deska revise la versión). Si la app pide iniciar sesión, usa la cuenta de los jueces.
 
-Flujo sugerido en el escritorio: Leaseme a un lado, Mis depas al otro y una terminal con un agente. Buscas en Leaseme y le pides al agente que pase las mejores cartas a Mis depas (por ejemplo con `npm run mision -w deska`, abajo).
+Flujo sugerido en el escritorio: Leaseme a un lado, Mis depas al otro y una terminal con un agente. Buscas en Leaseme y, en Cartas, el cuadro *Pásalas a Mis depas* te da el pedido listo para el agente, con el id de tu misión: corre `npm run mision -w deska` contra la API y agrega cada carta con `add_candidate`. Ese cuadro solo aparece cuando la web se abre desde el panel (`?desde=deska`).
 
 ## Panel Mis depas
 

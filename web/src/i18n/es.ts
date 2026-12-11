@@ -136,6 +136,8 @@ export const es = {
   detail_done: "Anuncio completo leído",
   rented: "Ya se rentó",
   search_more: "Buscar otras",
+  deska_handoff: "Pásalas a Mis depas",
+  deska_handoff_hint: "Copia esto y pídeselo a un agente en Deska.",
   see_on: "Ver en {portal}",
   like: "Me gusta",
   dismiss: "Descartar",

@@ -4,6 +4,7 @@ import { CardView } from "../components/CardView";
 import { HandList } from "../components/HandList";
 import { MapView, type MapPin } from "../components/MapView";
 import { t } from "../i18n";
+import { misDepasPrompt } from "../lib/deska";
 import type { MissionClient } from "../data/missionClient";
 import { useStore } from "../state/store";
 
@@ -23,7 +24,14 @@ type ZoneFilter = "all" | "gold" | "blue";
 const byHand = (a: Card, b: Card) =>
   a.zone === b.zone ? b.match - a.match : a.zone === "gold" ? -1 : 1;
 
-export function Cartas({ client }: { client?: Partial<Pick<MissionClient, "getCardDetail" | "markRented" | "startMission">> } = {}) {
+export function Cartas({
+  client,
+  deska,
+}: {
+  client?: Partial<Pick<MissionClient, "getCardDetail" | "markRented" | "startMission">>;
+  /** Dentro del panel Leaseme de Deska: la API, para pasar las cartas al panel Mis depas. */
+  deska?: { apiUrl: string };
+} = {}) {
   const { state, dispatch } = useStore();
   const { mission, anchors, zones, liked, dismissed, lang } = state;
   const [mapMode, setMapMode] = useState<MapMode>("walk");
@@ -153,6 +161,19 @@ export function Cartas({ client }: { client?: Partial<Pick<MissionClient, "getCa
           <button type="button" className="btn" disabled={searchingMore} onClick={() => void searchMore()}>
             {t(lang, "search_more")}
           </button>
+        )}
+        {deska && mission.id && (
+          <div className="deska-handoff small">
+            <span className="eyebrow">{t(lang, "deska_handoff")}</span>
+            <span className="muted">{t(lang, "deska_handoff_hint")}</span>
+            <textarea
+              readOnly
+              rows={4}
+              value={misDepasPrompt({ apiUrl: deska.apiUrl, missionId: mission.id, top: 5 })}
+              aria-label={t(lang, "deska_handoff")}
+              onFocus={(e) => e.currentTarget.select()}
+            />
+          </div>
         )}
         <button
           type="button"

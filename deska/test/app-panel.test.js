@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { APP_HOST, appUrl } from "../app/url.js";
 
 const manifest = JSON.parse(readFileSync(new URL("../app/panel.json", import.meta.url), "utf8"));
@@ -30,4 +30,11 @@ test("appUrl apunta a la web por https en el host declarado y marca que viene de
   assert.equal(url.host, APP_HOST);
   assert.equal(url.port, "");
   assert.equal(url.searchParams.get("desde"), "deska");
+});
+
+test("los dos paneles traen un ícono dentro del paquete", () => {
+  for (const [dir, m] of [["app", manifest], ["panel", agentPanel]]) {
+    assert.match(m.icon ?? "", /^[\w-]+\.svg$/, `${dir}: icon`);
+    assert.ok(existsSync(new URL(`../${dir}/${m.icon}`, import.meta.url)), `${dir}/${m.icon} no existe`);
+  }
 });

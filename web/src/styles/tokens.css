@@ -1037,3 +1037,16 @@ a.btn--violet {
 .place-results li:first-child { border-top: 0; }
 .place-results li:hover, .place-results li:focus { background: var(--lime, #c6f432); outline: none; }
 .coords summary { cursor: pointer; font-size: 0.9em; opacity: 0.8; }
+
+/* Dentro de Deska: el pedido para pasar las cartas al panel Mis depas. */
+.deska-handoff { display: grid; gap: 4px; }
+.deska-handoff textarea {
+  width: 100%;
+  resize: none;
+  font: 12px/1.4 ui-monospace, monospace;
+  border: 2px solid var(--ink, #111);
+  border-radius: 8px;
+  padding: 6px;
+  background: transparent;
+  color: inherit;
+}

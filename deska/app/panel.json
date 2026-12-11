@@ -5,6 +5,7 @@
   "version": "0.1.0",
   "description": "Encuentra depa en renta en CDMX según tus trayectos: zona dorada en el mapa, cartas con match, duelo y mensaje al arrendador.",
   "author": "Leaseme",
+  "icon": "icon.svg",
   "color": "#5b3df5",
   "category": "productivity",
   "permissions": [
@@ -18,7 +19,10 @@
   "contributes": {
     "panel": {
       "entry": "index.html",
-      "size": { "width": 1280, "height": 820 }
+      "size": {
+        "width": 1280,
+        "height": 820
+      }
     }
   },
   "goesWith": [
