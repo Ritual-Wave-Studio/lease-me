@@ -44,6 +44,12 @@ export interface ListingSource {
   enrich?(items: SourceListing[]): Promise<SourceListing[]>;
 }
 
+export interface Geocoder {
+  readonly label: string;
+  /** Punto de una dirección dentro de una colonia, o nulo si no se encuentra. */
+  locate(query: { street: string; colonia: Colonia }): Promise<LatLng | null>;
+}
+
 export interface Issue {
   status: "suspicious" | "duplicate";
   reason: string;

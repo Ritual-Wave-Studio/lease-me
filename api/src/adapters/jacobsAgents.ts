@@ -7,13 +7,15 @@ import { explorar, MAX_COLONIAS } from "../../agents/src/explorador.ts";
 import type { ClienteJacobs } from "../../agents/src/jacobs.ts";
 import { completar } from "../../agents/src/lector.ts";
 import { verificar } from "../../agents/src/verificador.ts";
-import type { Colonia, Issue, ListingSource, SourceListing, Verifier } from "../ports";
+import type { Colonia, Geocoder, Issue, LatLng, ListingSource, SourceListing, Verifier } from "../ports";
 
 /** Se pide por encima del presupuesto para que la mediana de la colonia no salga recortada. */
 const PRICE_MARGIN = 1.5;
 const MIN_FOR_MEDIAN = 5;
-/** Los portales no dan coordenadas en el listado: el anuncio se ubica cerca del centro de su colonia. */
+/** Sin dirección que ubicar, el anuncio queda cerca del centro de su colonia. */
 const SPREAD_METERS = 250;
+/** Una dirección que cae más lejos que esto del centro de su colonia se toma por mal ubicada. */
+const MAX_FROM_COLONIA_METERS = 3000;
 
 /** Lecturas de página por colonia para anuncios a los que el listado no les trae lo básico. */
 const DEFAULT_DETAIL_READS = 4;
@@ -24,7 +26,14 @@ interface Original {
   colonia: Colonia;
   /** Su página ya se leyó: el Lector no la vuelve a pedir. */
   detailed?: boolean;
+  /** Punto de su dirección, cuando se pudo ubicar. */
+  point?: LatLng;
+  /** Ya se intentó ubicar su dirección. */
+  located?: boolean;
 }
+
+const metersBetween = (a: LatLng, b: LatLng) =>
+  Math.hypot((a.lat - b.lat) * 111_320, (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180));
 
 const incomplete = (a: JacobsAnuncio) => BASICS.some((field) => a[field] === null);
 
@@ -79,7 +88,7 @@ const CHIP_FIELD: Partial<Record<ChipId, string>> = {
 };
 
 /** Sin precio, m², recámaras o baños no se puede comparar contra la ficha: el anuncio no entra. */
-export function toSourceListing({ anuncio: a, colonia }: Original): SourceListing | null {
+export function toSourceListing({ anuncio: a, colonia, point }: Original): SourceListing | null {
   if (a.price === null || a.m2 === null || a.beds === null || a.baths === null) return null;
   const id = idOf(a);
 
@@ -113,7 +122,7 @@ export function toSourceListing({ anuncio: a, colonia }: Original): SourceListin
       beds: a.beds,
       baths: a.baths,
       ...(a.parking !== null ? { parking: a.parking } : {}),
-      ...near(colonia, id),
+      ...(point ?? near(colonia, id)),
       colonia: colonia.name,
       alcaldia: colonia.alcaldia,
       photos: [],
@@ -144,12 +153,14 @@ export function jacobsAgents(opts: {
   maxColonias?: number;
   /** Tope de páginas que se leen por colonia para completar anuncios sin precio, m², recámaras o baños. */
   maxDetailReads?: number;
+  /** Ubica el anuncio por su dirección. Sin él, todos quedan cerca del centro de su colonia. */
+  geocoder?: Geocoder;
 }): { source: ListingSource; verifier: Verifier } {
   const { jacobs } = opts;
   const originals = new Map<string, Original>();
 
   const source: ListingSource = {
-    label: "Jacobs (Inmuebles24, Lamudi, Vivanuncios y Pincali; ubicación aproximada por colonia)",
+    label: `Jacobs (Inmuebles24, Lamudi, Vivanuncios y Pincali; ${opts.geocoder ? "ubicación por dirección cuando el anuncio la trae, si no" : "ubicación"} aproximada por colonia)`,
     maxColonias: opts.maxColonias ?? MAX_COLONIAS,
     colonias: () => opts.colonias,
 
@@ -201,18 +212,38 @@ export function jacobsAgents(opts: {
     },
 
     async enrich(items: SourceListing[]) {
-      return Promise.all(
+      const detailed = await Promise.all(
         items.map(async (item) => {
           const original = originals.get(item.listing.id);
-          if (!original || original.detailed) return item;
+          if (!original || original.detailed) return original;
           const { anuncio } = await completar(original.anuncio, { jacobs, emitir: noop });
-          const detailed: Original = { anuncio, colonia: original.colonia, detailed: true };
-          const next = toSourceListing(detailed);
-          if (!next) return item;
-          originals.set(item.listing.id, detailed);
+          const next: Original = { ...original, anuncio, detailed: true };
+          if (!toSourceListing(next)) return original;
+          originals.set(item.listing.id, next);
           return next;
         }),
       );
+      // La dirección se ubica una por una: los servicios públicos piden ir despacio.
+      const out: SourceListing[] = [];
+      for (const [i, original] of detailed.entries()) {
+        if (!original) {
+          out.push(items[i]);
+          continue;
+        }
+        const street = original.anuncio.street?.trim();
+        if (opts.geocoder && street && !original.located) {
+          original.located = true;
+          try {
+            const point = await opts.geocoder.locate({ street, colonia: original.colonia });
+            if (point && metersBetween(point, original.colonia) <= MAX_FROM_COLONIA_METERS) original.point = point;
+          } catch {
+            // Sin respuesta del servicio, el anuncio se queda cerca del centro de su colonia.
+          }
+          originals.set(items[i].listing.id, original);
+        }
+        out.push(toSourceListing(original) ?? items[i]);
+      }
+      return out;
     },
   };
 

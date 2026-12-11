@@ -265,3 +265,59 @@ describe("jacobsAgents · anuncios incompletos", () => {
     expect(found.map((i) => i.listing.sourceId)).toEqual([ok.sourceId]);
   });
 });
+
+describe("jacobsAgents · ubicación", () => {
+  const ORIZABA = { lat: 19.4165, lng: -99.1585 }; // a unos 500 m del centro de la colonia
+  const geocoder = (answer: (street: string) => { lat: number; lng: number } | null) => {
+    const asked: { street: string; colonia: string }[] = [];
+    return {
+      asked,
+      label: "de prueba",
+      locate: async (q: { street: string; colonia: Colonia }) => {
+        asked.push({ street: q.street, colonia: q.colonia.name });
+        return answer(q.street);
+      },
+    };
+  };
+
+  it("con dirección, el anuncio se ubica donde dice el geocodificador", async () => {
+    const g = geocoder(() => ORIZABA);
+    const f = fake({ byPortal: { inmuebles24: [anuncio({ street: "Orizaba 101" })] } });
+    const { source } = jacobsAgents({ jacobs: f.jacobs, colonias: [ROMA], geocoder: g });
+    const [item] = await source.enrich!(await source.search(ROMA, criteria));
+    expect(g.asked).toEqual([{ street: "Orizaba 101", colonia: "Roma Norte" }]);
+    expect(item.listing).toMatchObject(ORIZABA);
+  });
+
+  it("usa la dirección que aparece hasta leer la página del anuncio", async () => {
+    const a = anuncio({ street: null });
+    const g = geocoder(() => ORIZABA);
+    const f = fake({ byPortal: { inmuebles24: [a] }, detail: () => ({ ...a, street: "Orizaba 101" }) });
+    const { source } = jacobsAgents({ jacobs: f.jacobs, colonias: [ROMA], geocoder: g });
+    const [item] = await source.enrich!(await source.search(ROMA, criteria));
+    expect(item.listing).toMatchObject(ORIZABA);
+  });
+
+  it("sin dirección no pregunta y deja el anuncio cerca del centro de la colonia", async () => {
+    const g = geocoder(() => ORIZABA);
+    const f = fake({ byPortal: { inmuebles24: [anuncio({ street: null })] } });
+    const { source } = jacobsAgents({ jacobs: f.jacobs, colonias: [ROMA], geocoder: g });
+    const [item] = await source.enrich!(await source.search(ROMA, criteria));
+    expect(g.asked).toEqual([]);
+    expect(meters(item.listing, ROMA)).toBeLessThan(400);
+  });
+
+  it("si la dirección no se encuentra, cae lejos de la colonia o el servicio falla, usa el centro de la colonia", async () => {
+    const lejos = { lat: 19.7, lng: -99.0 };
+    const g = geocoder((street) => {
+      if (street === "Falla 1") throw new Error("sin red");
+      return street === "Lejos 1" ? lejos : null;
+    });
+    const lista = [anuncio({ street: "Nada 1" }), anuncio({ street: "Lejos 1" }), anuncio({ street: "Falla 1" })];
+    const f = fake({ byPortal: { inmuebles24: lista } });
+    const { source } = jacobsAgents({ jacobs: f.jacobs, colonias: [ROMA], geocoder: g });
+    const items = await source.enrich!(await source.search(ROMA, criteria));
+    expect(g.asked).toHaveLength(3);
+    for (const item of items) expect(meters(item.listing, ROMA)).toBeLessThan(400);
+  });
+});

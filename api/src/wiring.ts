@@ -1,6 +1,7 @@
 import { crearClienteJacobs } from "../agents/src/jacobs.ts";
 import { catalogSource } from "./adapters/catalogSource";
 import { jacobsAgents } from "./adapters/jacobsAgents";
+import { nominatimGeocoder } from "./adapters/nominatimGeocoder";
 import type { ListingSource, Verifier } from "./ports";
 
 type Env = Record<string, string | undefined>;
@@ -16,7 +17,12 @@ export function listingAgents(env: Env): { source: ListingSource; verifier?: Ver
     return { source: catalog, timeoutMs: timeout > 0 ? timeout : 120_000 };
   }
   const jacobs = crearClienteJacobs({ url: env.JACOBS_MCP_URL, token: env.JACOBS_MCP_TOKEN });
-  const agents = jacobsAgents({ jacobs, colonias: catalog.colonias(), facebook: env.LISTINGS_FACEBOOK === "1" });
+  const agents = jacobsAgents({
+    jacobs,
+    colonias: catalog.colonias(),
+    facebook: env.LISTINGS_FACEBOOK === "1",
+    ...(env.GEOCODER === "none" ? {} : { geocoder: nominatimGeocoder() }),
+  });
   // Leer portales en vivo tarda: Lamudi llega a 40 s por consulta.
   return { ...agents, timeoutMs: timeout > 0 ? timeout : 300_000 };
 }

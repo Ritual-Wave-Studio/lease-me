@@ -25,4 +25,9 @@ describe("listingAgents", () => {
   it("respeta el plazo que se le pida", () => {
     expect(listingAgents({ MISSION_TIMEOUT_MS: "45000" }).timeoutMs).toBe(45_000);
   });
+  it("con Jacobs ubica por dirección, salvo que se apague con GEOCODER=none", () => {
+    const base = { JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t" };
+    expect(listingAgents(base).source.label).toMatch(/por dirección/);
+    expect(listingAgents({ ...base, GEOCODER: "none" }).source.label).not.toMatch(/por dirección/);
+  });
 });
