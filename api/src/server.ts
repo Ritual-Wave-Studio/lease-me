@@ -1,6 +1,6 @@
 import { memoryStore } from "./adapters/memoryStore";
 import { buildApp } from "./http/app";
-import { authConfig, geoProviders, listingAgents, mcpConfig, poiProvider } from "./wiring";
+import { authConfig, geoProviders, listingAgents, mcpConfig, poiProvider, safetyProvider } from "./wiring";
 
 // Arranque de la API. Aquí se elige qué adaptador va en cada puerto.
 const env = process.env;
@@ -9,12 +9,14 @@ const origins = (env.CORS_ORIGIN ?? "").split(",").map((o) => o.trim()).filter(B
 
 const mcp = mcpConfig(env);
 const requireUser = authConfig(env);
+const safety = safetyProvider(env);
 
 const app = buildApp({
   logger: true,
   store: memoryStore(),
   ...listingAgents(env),
   pois: poiProvider(env),
+  ...(safety ? { safety } : {}),
   ...geoProviders(env),
   pace: stepMs > 0 ? () => new Promise((resolve) => setTimeout(resolve, stepMs)) : undefined,
   ...(origins.length > 0 ? { corsOrigin: origins } : {}),

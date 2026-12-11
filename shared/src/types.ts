@@ -116,6 +116,21 @@ export interface MatchParts {
   nice: number;
 }
 
+export type SafetyLevel = "baja" | "media" | "alta";
+
+/** Delitos denunciados en la colonia del depa, comparados con el resto de la ciudad. */
+export interface Safety {
+  level: SafetyLevel;
+  colonia: string;
+  alcaldia: string;
+  /** Carpetas de investigación del periodo, solo los delitos que cuentan. */
+  crimes: number;
+  ratePer10k: number;
+  period: string;
+  crimeTypes: string;
+  source: string;
+}
+
 export interface Card {
   id: string;
   listing: Listing;
@@ -135,6 +150,8 @@ export interface Card {
   /** Traducción de cortesía; el mensaje siempre se envía en español. */
   messageEn?: string;
   questions: string[];
+  /** Seguridad de la colonia; nulo si no hay datos de esa zona. */
+  safety?: Safety | null;
 }
 
 export interface Zones {
