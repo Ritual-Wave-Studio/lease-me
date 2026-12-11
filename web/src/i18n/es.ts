@@ -137,7 +137,7 @@ export const es = {
   rented: "Ya se rentó",
   search_more: "Buscar otras",
   deska_handoff: "Pásalas a Mis depas",
-  deska_handoff_hint: "Copia esto y pídeselo a un agente en Deska.",
+  deska_handoff_hint: "Las 5 de mayor match. Copia esto y pídeselo a un agente en Deska.",
   see_on: "Ver en {portal}",
   like: "Me gusta",
   dismiss: "Descartar",

@@ -65,6 +65,8 @@ export function Cartas({
         setReading(({ [cardId]: _, ...rest }) => rest);
       });
   };
+  // Dentro de Deska: pedido para que un agente pase las 5 de mayor match a Mis depas.
+  const handoff = deska && mission.id ? misDepasPrompt({ apiUrl: deska.apiUrl, missionId: mission.id, top: 5 }) : null;
   const [searchingMore, setSearchingMore] = useState(false);
   const searchMore = async () => {
     if (!client?.startMission || searchingMore) return;
@@ -162,14 +164,14 @@ export function Cartas({
             {t(lang, "search_more")}
           </button>
         )}
-        {deska && mission.id && (
+        {handoff && (
           <div className="deska-handoff small">
             <span className="eyebrow">{t(lang, "deska_handoff")}</span>
             <span className="muted">{t(lang, "deska_handoff_hint")}</span>
             <textarea
               readOnly
               rows={4}
-              value={misDepasPrompt({ apiUrl: deska.apiUrl, missionId: mission.id, top: 5 })}
+              value={handoff}
               aria-label={t(lang, "deska_handoff")}
               onFocus={(e) => e.currentTarget.select()}
             />

@@ -42,3 +42,40 @@ test("show explica cuando Deska no deja mostrar el sitio", async () => {
   await createShow({ deska, slot: {}, url: "https://x.example/", say: (t) => said.push(t) })();
   assert.match(said.at(-1), /Ábrela en el navegador/);
 });
+
+test("dos Recargar seguidos no dejan dos copias de la app", async () => {
+  const deska = fakeDeska({
+    embed: {
+      attach: async (el, url) => {
+        await new Promise((r) => setTimeout(r, 5));
+        deska.calls.push(["attach", url]);
+        return { remove: async () => deska.calls.push(["remove"]) };
+      },
+    },
+  });
+  const show = createShow({ deska, slot: {}, url: "u", say: () => {} });
+  await Promise.all([show(), show()]);
+  assert.deepEqual(deska.calls.map((c) => c[0]), ["attach", "remove", "attach"]);
+});
+
+test("Recargar sin Deska listo dice que no hay conexión y no llama a attach", async () => {
+  const deska = fakeDeska({ ready: async () => { throw new Error("x"); } });
+  const said = [];
+  await createShow({ deska, slot: {}, url: "u", say: (t) => said.push(t) })();
+  assert.deepEqual(deska.calls, []);
+  assert.match(said.at(-1), /No se pudo conectar con Deska/);
+});
+
+test("si quitar la copia anterior falla, la sigue intentando quitar después", async () => {
+  let fail = true;
+  const deska = fakeDeska();
+  deska.embed.attach = async () => {
+    deska.calls.push(["attach"]);
+    return { remove: async () => { deska.calls.push(["remove"]); if (fail) { fail = false; throw new Error("x"); } } };
+  };
+  const show = createShow({ deska, slot: {}, url: "u", say: () => {} });
+  await show(); // attach
+  await show(); // remove falla
+  await show(); // remove de nuevo y attach
+  assert.deepEqual(deska.calls.map((c) => c[0]), ["attach", "remove", "remove", "attach"]);
+});

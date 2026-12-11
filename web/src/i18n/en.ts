@@ -139,7 +139,7 @@ export const en: Record<TextKey, string> = {
   rented: "Already rented",
   search_more: "Find others",
   deska_handoff: "Send them to Mis depas",
-  deska_handoff_hint: "Copy this and ask an agent in Deska.",
+  deska_handoff_hint: "The top 5 by match. Copy this and ask an agent in Deska.",
   see_on: "See on {portal}",
   like: "Like",
   dismiss: "Dismiss",

@@ -24,4 +24,10 @@ describe("misDepasPrompt", () => {
     expect(text).not.toContain(";");
     expect(text).toContain("--mission mrm-rf");
   });
+  it("no arma pedido si la API no es una dirección completa", () => {
+    expect(misDepasPrompt({ apiUrl: "/api", missionId: "m1", top: 5 })).toBeNull();
+  });
+  it("no arma pedido si el id de la misión queda vacío", () => {
+    expect(misDepasPrompt({ apiUrl: "https://api.example.com", missionId: ";;", top: 5 })).toBeNull();
+  });
 });
