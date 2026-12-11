@@ -105,7 +105,12 @@ function withCommuteLimits(criteria: Criteria): Criteria {
 }
 
 function applyEvent(mission: MissionState, event: MissionEvent): MissionState {
-  if (mission.events.some((e) => e.seq === event.seq)) return mission;
+  if (mission.events.some((e) => e.seq === event.seq)) {
+    // Al repetir la misión los eventos ya vistos no se duplican, pero el final sí vuelve a contar.
+    if (event.type === "mission_done") return { ...mission, status: "done" };
+    if (event.type === "mission_error") return { ...mission, status: "error", error: event.payload.message };
+    return mission;
+  }
   const next = { ...mission, events: [...mission.events, event] };
   switch (event.type) {
     case "card_ready":
@@ -120,6 +125,10 @@ function applyEvent(mission: MissionState, event: MissionEvent): MissionState {
       return next;
   }
 }
+
+/** Hay cartas que ver: la misión terminó, o falló pero alcanzó a entregar alguna. */
+export const canSeeCards = (mission: MissionState) =>
+  mission.cards.length > 0 && (mission.status === "done" || mission.status === "error");
 
 const without = (list: string[], id: string) => list.filter((x) => x !== id);
 

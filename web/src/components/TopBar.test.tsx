@@ -33,6 +33,17 @@ describe("TopBar", () => {
     expect(screen.getByRole("button", { name: "3 Misión" })).toBeDisabled();
   });
 
+  it("deja ir a Cartas si la misión falló pero ya había cartas", () => {
+    const withCard = { ...initialState.mission, id: "demo", status: "error" as const, cards: [{ id: "c1" } as never] };
+    renderBar({ ...initialState, mission: withCard });
+    expect(screen.getByRole("button", { name: "4 Cartas" })).toBeEnabled();
+  });
+
+  it("no deja ir a Cartas si la misión falló sin cartas", () => {
+    renderBar({ ...initialState, mission: { ...initialState.mission, id: "demo", status: "error" } });
+    expect(screen.getByRole("button", { name: "4 Cartas" })).toBeDisabled();
+  });
+
   it("deja ir a Cartas cuando la misión terminó", async () => {
     renderBar({ ...initialState, mission: { ...initialState.mission, id: "demo", status: "done" } });
     await userEvent.click(screen.getByRole("button", { name: "4 Cartas" }));

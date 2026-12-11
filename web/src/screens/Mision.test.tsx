@@ -154,6 +154,20 @@ describe("Misión", () => {
     expect(within(screen.getByRole("list", { name: "Cartas listas" })).getAllByRole("listitem")).toHaveLength(2);
   });
 
+  it("si la misión falla con cartas ya recibidas, deja verlas", () => {
+    const { emit, fail } = setup();
+    emit(cardReady(cards[0]));
+    fail();
+    fireEvent.click(screen.getByRole("button", { name: "Ver cartas" }));
+    expect(screen.getByTestId("step")).toHaveTextContent("cartas");
+  });
+
+  it("si la misión falla sin cartas, Ver cartas sigue deshabilitado", () => {
+    const { fail } = setup();
+    fail();
+    expect(screen.getByRole("button", { name: "Ver cartas" })).toBeDisabled();
+  });
+
   it("un mission_error muestra su mensaje y deja reintentar", () => {
     const { emit } = setup();
     emit(ev("orchestrator", "mission_error", { message: "Se agotó la cuota de lectura" }));

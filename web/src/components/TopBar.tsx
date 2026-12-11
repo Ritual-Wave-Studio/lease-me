@@ -1,5 +1,5 @@
 import { t, type TextKey } from "../i18n";
-import { useStore, type Step } from "../state/store";
+import { canSeeCards, useStore, type Step } from "../state/store";
 
 const STEPS: { step: Step; label: TextKey }[] = [
   { step: "lugares", label: "step_lugares" },
@@ -15,7 +15,7 @@ export function TopBar() {
 
   const locked = (step: Step) => {
     if (step === "mision") return mission.id === null;
-    if (step === "cartas" || step === "expediente") return mission.status !== "done";
+    if (step === "cartas" || step === "expediente") return mission.status !== "done" && !canSeeCards(mission);
     return false;
   };
 

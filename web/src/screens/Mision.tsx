@@ -4,7 +4,7 @@ import { AgentRow } from "../components/AgentRow";
 import { MapView, type MapPin } from "../components/MapView";
 import type { MissionClient, MissionStream } from "../data/missionClient";
 import { t } from "../i18n";
-import { useStore } from "../state/store";
+import { canSeeCards, useStore } from "../state/store";
 
 type VisibleAgent = Exclude<AgentId, "orchestrator">;
 const AGENTS: VisibleAgent[] = ["explorer", "reader", "verifier", "commutes", "neighborhood", "curator"];
@@ -203,7 +203,7 @@ export function Mision({ client }: { client: MissionClient }) {
           <button
             type="button"
             className="btn btn--primary grow"
-            disabled={!isDone || mission.cards.length === 0}
+            disabled={!canSeeCards(mission)}
             onClick={() => dispatch({ type: "go", step: "cartas" })}
           >
             {t(lang, "see_cards")}

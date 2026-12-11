@@ -10,6 +10,24 @@ const play = (state: State, list: MissionEvent[]) =>
   list.reduce((s, event) => reducer(s, { type: "missionEvent", event }), state);
 
 describe("reducer", () => {
+  it("un mission_error repetido tras reintentar vuelve a marcar el error", () => {
+    const error = { missionId: "m", seq: 9, at: 1, agent: "orchestrator", type: "mission_error", payload: { message: "Sin cuota" } } as MissionEvent;
+    let s = play({ ...initialState, mission: { ...initialState.mission, id: "m", status: "running" } }, [error]);
+    s = reducer(s, { type: "setMissionStatus", status: "running" });
+    s = play(s, [error]);
+    expect(s.mission).toMatchObject({ status: "error", error: "Sin cuota" });
+    expect(s.mission.events).toHaveLength(1);
+  });
+
+  it("un mission_done repetido deja la misión terminada sin duplicar eventos", () => {
+    const done = { missionId: "m", seq: 3, at: 1, agent: "orchestrator", type: "mission_done", payload: { cards: 0, discarded: 0 } } as MissionEvent;
+    let s = play({ ...initialState, mission: { ...initialState.mission, id: "m", status: "running" } }, [done]);
+    s = reducer(s, { type: "setMissionStatus", status: "running" });
+    s = play(s, [done]);
+    expect(s.mission.status).toBe("done");
+    expect(s.mission.events).toHaveLength(1);
+  });
+
   it("empieza en Lugares, en español, con 30 y 45 minutos", () => {
     expect(initialState.step).toBe("lugares");
     expect(initialState.lang).toBe("es");
