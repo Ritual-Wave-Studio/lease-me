@@ -6,7 +6,8 @@
     "fixtures",
     "web",
     "api",
-    "api/agents"
+    "api/agents",
+    "api/mcp"
   ],
   "scripts": {
     "test": "npm test --workspaces --if-present"

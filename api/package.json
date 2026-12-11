@@ -12,6 +12,7 @@
   "dependencies": {
     "@fastify/cors": "^11.4.3",
     "@leaseme/agents": "*",
+    "@leaseme/mcp": "*",
     "@leaseme/shared": "*",
     "fastify": "^5.12.8",
     "polygon-clipping": "^0.15.7",
