@@ -352,3 +352,50 @@ input[type="range"] {
 .push-down {
   margin-top: auto;
 }
+
+/* Ficha */
+.small {
+  font-size: 13px;
+  margin: 0;
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.grid-3 input {
+  width: 100%;
+}
+
+.grow {
+  flex: 1;
+}
+
+.chip {
+  border: var(--border);
+  border-radius: 999px;
+  padding: 6px 14px;
+  background: var(--surface);
+  font-weight: 700;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+}
+
+.chip small {
+  font-weight: 500;
+  font-size: 11px;
+}
+
+.chip--nice {
+  background: var(--lime);
+}
+
+.chip--must {
+  background: var(--violet);
+  color: #fff;
+  box-shadow: 2px 2px 0 var(--ink);
+}
