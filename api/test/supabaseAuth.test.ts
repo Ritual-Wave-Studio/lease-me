@@ -33,4 +33,23 @@ describe("supabaseAuth", () => {
     await verify("tok");
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+
+  it("no da por buena una sesión más allá de cuando vence su token", async () => {
+    let now = 0;
+    const payload = Buffer.from(JSON.stringify({ exp: 10 })).toString("base64url");
+    const jwt = `h.${payload}.s`;
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => ok());
+    const verify = supabaseAuth({ url: "https://x", key: "k", fetch: fetchMock, now: () => now });
+    await verify(jwt);
+    now = 20_000; // el token venció a los 10 s
+    await verify(jwt);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("peticiones simultáneas con el mismo token preguntan a Supabase una sola vez", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => ok());
+    const verify = supabaseAuth({ url: "https://x", key: "k", fetch: fetchMock });
+    expect(await Promise.all([verify("tok"), verify("tok"), verify("tok")])).toEqual([true, true, true]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

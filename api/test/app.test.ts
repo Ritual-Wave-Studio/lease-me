@@ -315,6 +315,25 @@ describe("POST /missions con sesión obligatoria", () => {
     expect(((await res.json()) as { missionId: string }).missionId).toBeTruthy();
   });
 
+  it("si revisar la sesión falla responde 401, no 500", async () => {
+    const { base } = await start({ requireUser: async () => { throw new Error("Supabase caído"); } });
+    expect((await launch(base, "buena")).status).toBe(401);
+  });
+
+  it("la misma Idempotency-Key de dos personas no comparte misión", async () => {
+    const { base } = await start({ requireUser: async (t: string) => t === "ana" || t === "beto" });
+    const send = (token: string) =>
+      fetch(`${base}/missions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, "Idempotency-Key": "k1" },
+        body: JSON.stringify({ anchors, criteria }),
+      }).then((r) => r.json() as Promise<{ missionId: string }>);
+    const a = await send("ana");
+    const b = await send("beto");
+    expect(b.missionId).not.toBe(a.missionId);
+    expect((await send("ana")).missionId).toBe(a.missionId);
+  });
+
   it("CORS deja pasar la cabecera Authorization", async () => {
     const { base } = await start({ requireUser: verify });
     const res = await fetch(`${base}/missions`, {
