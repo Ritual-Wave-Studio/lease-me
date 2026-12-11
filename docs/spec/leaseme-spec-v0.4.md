@@ -128,7 +128,7 @@ Todas viven en `shared/` como funciones puras y se construyen con pruebas primer
   - Contra el presupuesto: 1 si `precio ≤ 0.85·presupuesto`; 0 si `precio = presupuesto`; lineal entre ambos. Arriba del presupuesto la carta no entra.
   - Contra la mediana: `d = precio / mediana − 1`. Vale 1 si `d ≤ −0.20`; 0 si `d ≥ +0.20`; lineal entre ambos (en la mediana vale 0.5).
   - La mediana se calcula con todos los anuncios leídos de la colonia en la misión, ya sin duplicados entre portales y antes de filtrar por presupuesto. Se usa la de la colonia si tiene 5 anuncios o más; si no, la de la alcaldía, calculada igual. Si tampoco hay 5 en la alcaldía, la mitad de mediana se omite y precio vale solo la mitad de presupuesto. La carta dice cuál se usó.
-- **Vida cerca**: categorías con al menos un lugar a 10 min a pie, entre 6 (súper y tiendas, transporte, parques, salud, mascotas, cafés y comida). Los minutos a pie son la distancia en línea recta entre 80 m por minuto, así que 10 min son unos 800 m.
+- **Vida cerca**: categorías con al menos un lugar a 10 min a pie, entre 10 (súper y tiendas, centros comerciales, transporte, parques, farmacias, hospitales y clínicas, escuelas, gimnasios, mascotas, y cafés y comida). Todas cuentan igual. Los minutos a pie son la distancia en línea recta entre 80 m por minuto, así que 10 min son unos 800 m.
 - **Deseables**: chips "me gustaría" que el anuncio cumple, entre los marcados. Si no hay ninguno marcado, vale 1. Un "me gustaría" que el anuncio no dice cuenta como no cumplido.
 - **Indispensables**: si el anuncio dice que no cumple, la carta queda fuera. Si no dice, la carta se queda, marcada "por confirmar", y la pregunta va al mensaje.
 - El LLM explica el número; no lo decide.
@@ -355,7 +355,7 @@ Evidence { field, value: string | "no_dice", quote?, apiSource? }
 Check    { status: "ok"|"suspicious"|"duplicate", reasons[] }
 Commute  { anchorId, mode, direction: "to"|"from", departAt, minutes,
            freeFlowMinutes?, trafficLevel?: "light"|"moderate"|"heavy"|"very_heavy" }  // los dos últimos solo en auto
-Poi      { category: "shop"|"transit"|"park"|"health"|"pet"|"food", name, lat, lng, walkMin }
+Poi      { category: "shop"|"mall"|"transit"|"park"|"pharmacy"|"hospital"|"school"|"gym"|"pet"|"food", name, lat, lng, walkMin }
 Card     { listing, evidence[], check, commutes[], pois[], zone: "gold"|"blue", zoneShifted: boolean,
            match, matchParts: { commute, price, nearby, nice }, pending: ChipId[],
            median: { amount, scope: "colonia"|"alcaldia" } | null, entryCost: { amount, estimated }, why, message, questions[] }
