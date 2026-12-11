@@ -192,6 +192,10 @@ export const es = {
   m2_value: "{n} m²",
   count_value: "{n}",
   zones_needed: "Todavía no hay una zona donde buscar. Vuelve a Lugares para calcularla o ajustarla.",
+  add_place: "Agregar lugar",
+  latitude: "Latitud",
+  longitude: "Longitud",
+  draft_pin: "Nuevo",
 } as const;
 
 export type TextKey = keyof typeof es;

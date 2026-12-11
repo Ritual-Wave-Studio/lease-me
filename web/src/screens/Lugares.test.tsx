@@ -64,6 +64,24 @@ describe("Lugares", () => {
     expect(readState().anchors.map((a) => a.id)).toEqual(["a2", "a1", "a3"]);
   });
 
+  it("se puede agregar un lugar sin hacer clic en el mapa, con coordenadas editables", async () => {
+    renderWithStore(<Lugares client={fakeClient()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Agregar lugar" }));
+    fireEvent.change(screen.getByLabelText("Nombre del lugar"), { target: { value: "Oficina" } });
+    fireEvent.change(screen.getByLabelText("Latitud"), { target: { value: "19.41" } });
+    fireEvent.change(screen.getByLabelText("Longitud"), { target: { value: "-99.17" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await settle();
+    expect(readState().anchors[0]).toMatchObject({ label: "Oficina", lat: 19.41, lng: -99.17 });
+  });
+
+  it("el lugar en borrador se ve en el mapa antes de guardarlo", () => {
+    renderWithStore(<Lugares client={fakeClient()} />);
+    fireEvent.click(screen.getByText("clic en mapa"));
+    const pins = JSON.parse(screen.getByTestId("map").dataset.pins!);
+    expect(pins).toEqual([expect.objectContaining({ lat: 19.4, lng: -99.16, active: true })]);
+  });
+
   it("no guarda un ancla sin nombre", () => {
     renderWithStore(<Lugares client={fakeClient()} />);
     fireEvent.click(screen.getByText("clic en mapa"));

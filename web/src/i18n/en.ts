@@ -194,4 +194,8 @@ export const en: Record<TextKey, string> = {
   m2_value: "{n} m²",
   count_value: "{n}",
   zones_needed: "There is no zone to search yet. Go back to Places to compute or adjust it.",
+  add_place: "Add place",
+  latitude: "Latitude",
+  longitude: "Longitude",
+  draft_pin: "New",
 };

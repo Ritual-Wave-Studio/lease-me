@@ -992,3 +992,13 @@ a.btn--violet {
   font-weight: 700;
   font-size: 17px;
 }
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.grid-2 input {
+  width: 100%;
+}

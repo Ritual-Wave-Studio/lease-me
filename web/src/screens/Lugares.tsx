@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Anchor, Mode } from "@leaseme/shared";
 import { MapView, type MapPin } from "../components/MapView";
 import type { MissionClient } from "../data/missionClient";
@@ -6,6 +6,7 @@ import { t, type TextKey } from "../i18n";
 import { useStore } from "../state/store";
 
 const DEBOUNCE_MS = 400;
+const CDMX_CENTER = { lat: 19.4326, lng: -99.1332 };
 const MODES: Mode[] = ["car", "transit", "bike", "walk"];
 const MODE_KEY: Record<Mode, TextKey> = {
   car: "mode_car",
@@ -65,8 +66,19 @@ export function Lugares({ client }: { client: MissionClient }) {
     return () => clearTimeout(timer);
   }, [anchors, criteria.idealMin, criteria.maxMin, attempt, client, dispatch]);
 
+  const draftLat = draft?.lat;
+  const draftLng = draft?.lng;
+  const draftPoint = useMemo(
+    () =>
+      draftLat !== undefined && draftLng !== undefined && Number.isFinite(draftLat) && Number.isFinite(draftLng)
+        ? { lat: draftLat, lng: draftLng }
+        : null,
+    [draftLat, draftLng],
+  );
+  const newDraft = (p: { lat: number; lng: number }) => setDraft({ ...p, label: "", arriveAt: "09:00", mode: "car" });
+
   const saveDraft = () => {
-    if (!draft) return;
+    if (!draft || !draftPoint) return;
     const anchor: Anchor = {
       id: nextAnchorId(anchors),
       kind: "other",
@@ -77,7 +89,15 @@ export function Lugares({ client }: { client: MissionClient }) {
     setDraft(null);
   };
 
-  const pins: MapPin[] = anchors.map((a) => ({ id: a.id, lat: a.lat, lng: a.lng, label: a.label, kind: "anchor" }));
+  const pins: MapPin[] = useMemo(
+    () => [
+      ...anchors.map((a) => ({ id: a.id, lat: a.lat, lng: a.lng, label: a.label, kind: "anchor" as const })),
+      ...(draftPoint
+        ? [{ id: "draft", ...draftPoint, label: t(lang, "draft_pin"), kind: "anchor" as const, active: true }]
+        : []),
+    ],
+    [anchors, draftPoint, lang],
+  );
   const noZone = request === "ready" && zones !== null && !zones.gold && !zones.blue;
   const onlyBlue = request === "ready" && zones !== null && !zones.gold && !!zones.blue;
   const canContinue = anchors.length > 0 && request === "ready" && !noZone;
@@ -89,7 +109,7 @@ export function Lugares({ client }: { client: MissionClient }) {
           pins={pins}
           zones={zones}
           showBlue={showBlue}
-          onMapClick={(p) => setDraft({ ...p, label: "", arriveAt: "09:00", mode: "car" })}
+          onMapClick={newDraft}
         />
         <p className="map-note">{t(lang, "zones_no_traffic")}</p>
       </div>
@@ -97,6 +117,11 @@ export function Lugares({ client }: { client: MissionClient }) {
         <div>
           <h2>{t(lang, "lugares_title")}</h2>
           <p className="muted">{t(lang, "lugares_hint")}</p>
+          {!draft && (
+            <button type="button" className="btn btn--small" onClick={() => newDraft(CDMX_CENTER)}>
+              {t(lang, "add_place")}
+            </button>
+          )}
         </div>
 
         {draft && (
@@ -134,8 +159,32 @@ export function Lugares({ client }: { client: MissionClient }) {
                 ))}
               </select>
             </label>
+            <div className="grid-2">
+              <label>
+                {t(lang, "latitude")}
+                <input
+                  type="number"
+                  step="0.0001"
+                  value={Number.isFinite(draft.lat) ? draft.lat : ""}
+                  onChange={(e) => setDraft({ ...draft, lat: e.target.value === "" ? Number.NaN : Number(e.target.value) })}
+                />
+              </label>
+              <label>
+                {t(lang, "longitude")}
+                <input
+                  type="number"
+                  step="0.0001"
+                  value={Number.isFinite(draft.lng) ? draft.lng : ""}
+                  onChange={(e) => setDraft({ ...draft, lng: e.target.value === "" ? Number.NaN : Number(e.target.value) })}
+                />
+              </label>
+            </div>
             <div className="row">
-              <button type="submit" className="btn btn--primary" disabled={draft.label.trim() === "" || !draft.arriveAt}>
+              <button
+                type="submit"
+                className="btn btn--primary"
+                disabled={draft.label.trim() === "" || !draft.arriveAt || !draftPoint}
+              >
                 {t(lang, "save")}
               </button>
               <button type="button" className="btn" onClick={() => setDraft(null)}>
