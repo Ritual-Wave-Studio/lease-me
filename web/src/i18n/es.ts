@@ -5,7 +5,7 @@ export const es = {
   step_mision: "Misión",
   step_cartas: "Cartas",
   step_expediente: "Expediente",
-  not_stated: "no dice",
+  not_stated: "revisar en el anuncio",
   blue_tradeoff: "Ahorras {savings} al mes a cambio de {minutes} min más por viaje",
   lugares_title: "¿A dónde vas seguido?",
   lugares_hint: "Busca un lugar por nombre o haz clic en el mapa: tu trabajo, la escuela, la casa de alguien.",

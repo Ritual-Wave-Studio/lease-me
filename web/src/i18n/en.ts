@@ -7,7 +7,7 @@ export const en: Record<TextKey, string> = {
   step_mision: "Mission",
   step_cartas: "Cards",
   step_expediente: "Dossier",
-  not_stated: "not stated",
+  not_stated: "check the listing",
   blue_tradeoff: "You save {savings} a month for {minutes} more min per trip",
   lugares_title: "Where do you go often?",
   lugares_hint: "Search a place by name or click the map: your work, school, someone's home.",

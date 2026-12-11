@@ -46,7 +46,7 @@ describe("Duelo", () => {
     expect(price).toHaveTextContent("$15,000");
     expect(price).toHaveTextContent("$18,000");
     expect(within(price).getByText("$15,000")).toHaveClass("duel__val--win");
-    expect(screen.getByRole("button", { name: /^Sin aval/ })).toHaveTextContent("no dice");
+    expect(screen.getByRole("button", { name: /^Sin aval/ })).toHaveTextContent("revisar en el anuncio");
     expect(screen.queryByRole("button", { name: /^Tráfico/ })).not.toBeInTheDocument();
   });
 
