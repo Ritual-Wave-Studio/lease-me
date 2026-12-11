@@ -94,6 +94,14 @@ const QUESTION: Record<string, string> = {
   no_aval: "¿Piden aval o aceptan póliza jurídica?",
 };
 
+const QUESTION_EN: Record<string, string> = {
+  pet_small: "Do you accept a small pet?",
+  terrace: "Does it have a terrace or any outdoor space?",
+  maintenance: "How much is the maintenance fee and what does it include?",
+  deposit: "How much is the deposit?",
+  no_aval: "Do you require a guarantor, or do you accept a legal policy?",
+};
+
 interface Seed {
   n: number;
   title: string;
@@ -305,6 +313,10 @@ function buildCard(seed: Seed): Card {
     `Hola, vi su anuncio del departamento en ${seed.colonia} de $${seed.price.toLocaleString("en-US")} al mes y me interesa. ` +
     `Antes de agendar una visita quisiera confirmar: ${questions.join(" ")} ` +
     `¿Podría verlo este sábado? Gracias.`;
+  const messageEn =
+    `Hello, I saw your listing for the apartment in ${seed.colonia} at $${seed.price.toLocaleString("en-US")} a month and I am interested. ` +
+    `Before scheduling a visit I would like to confirm: ${questionKeys.map((k) => QUESTION_EN[k]).join(" ")} ` +
+    `Could I see it this Saturday? Thank you.`;
   const cumple = asked.filter((id) => facts[id] === "yes").map((id) => CHIP_LABEL[id]);
 
   return {
@@ -326,6 +338,7 @@ function buildCard(seed: Seed): Card {
       (cumple.length ? ` Cumple con ${cumple.join(" y ")}.` : "") +
       (pending.length ? ` Falta confirmar ${pending.map((id) => CHIP_LABEL[id]).join(" y ")}.` : ""),
     message,
+    messageEn,
     questions,
   };
 }

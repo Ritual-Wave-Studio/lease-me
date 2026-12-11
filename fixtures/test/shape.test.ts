@@ -65,6 +65,7 @@ describe("misión grabada", () => {
       }
     }
     expect(c.message.length).toBeGreaterThan(40);
+    expect(c.messageEn).toMatch(/^Hello/);
   });
 
   it("cubre los casos de 'no dice'", () => {

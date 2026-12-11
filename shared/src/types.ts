@@ -122,6 +122,8 @@ export interface Card {
   entryCost: { amount: number; estimated: boolean };
   why: string;
   message: string;
+  /** Traducción de cortesía; el mensaje siempre se envía en español. */
+  messageEn?: string;
   questions: string[];
 }
 

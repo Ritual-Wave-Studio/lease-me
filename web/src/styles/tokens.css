@@ -833,3 +833,57 @@ a.btn {
   font-family: var(--font-title);
   font-size: 20px;
 }
+
+/* Expediente */
+.dossiers {
+  padding: 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dossier {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: var(--shadow);
+}
+
+.dossier textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.dossier__cols {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 16px;
+  border-top: 1.5px dashed #c9c5b8;
+  padding-top: 10px;
+}
+
+.dossier__cols h4 {
+  margin: 0 0 6px;
+  font-family: var(--font-title);
+}
+
+.dossier__cols ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.dossier__amount {
+  margin: 0;
+  font-family: var(--font-title);
+  font-weight: 800;
+  font-size: 26px;
+}
+
+.route {
+  padding: 0;
+}
+
+a.btn--violet {
+  color: #fff;
+}

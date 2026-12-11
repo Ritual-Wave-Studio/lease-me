@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { TopBar } from "./components/TopBar";
 import { createMissionClient } from "./data/missionClient";
 import { Cartas } from "./screens/Cartas";
+import { Expediente } from "./screens/Expediente";
 import { Ficha } from "./screens/Ficha";
 import { Lugares } from "./screens/Lugares";
 import { Mision } from "./screens/Mision";
@@ -16,6 +17,7 @@ function Screen() {
       {state.step === "ficha" && <Ficha client={client} />}
       {state.step === "mision" && <Mision client={client} />}
       {state.step === "cartas" && <Cartas />}
+      {state.step === "expediente" && <Expediente />}
     </main>
   );
 }

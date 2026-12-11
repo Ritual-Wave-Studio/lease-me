@@ -869,6 +869,7 @@
           },
           "why": "Queda a 41 min de Casa de Dani, tu trayecto más largo. Cumple con mascota chica.",
           "message": "Hola, vi su anuncio del departamento en Álamos de $13,900 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Cuánto es el mantenimiento y qué incluye? ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+          "messageEn": "Hello, I saw your listing for the apartment in Álamos at $13,900 a month and I am interested. Before scheduling a visit I would like to confirm: How much is the maintenance fee and what does it include? Do you require a guarantor, or do you accept a legal policy? Could I see it this Saturday? Thank you.",
           "questions": [
             "¿Cuánto es el mantenimiento y qué incluye?",
             "¿Piden aval o aceptan póliza jurídica?"
@@ -1054,6 +1055,7 @@
           },
           "why": "Queda a 39 min de Trabajo, tu trayecto más largo. Cumple con mascota chica y estacionamiento y terraza o jardín.",
           "message": "Hola, vi su anuncio del departamento en Portales Sur de $14,700 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+          "messageEn": "Hello, I saw your listing for the apartment in Portales Sur at $14,700 a month and I am interested. Before scheduling a visit I would like to confirm: Do you require a guarantor, or do you accept a legal policy? Could I see it this Saturday? Thank you.",
           "questions": [
             "¿Piden aval o aceptan póliza jurídica?"
           ]
@@ -1238,6 +1240,7 @@
           },
           "why": "Queda a 26 min de Casa de Dani, tu trayecto más largo. Cumple con mascota chica y estacionamiento.",
           "message": "Hola, vi su anuncio del departamento en Del Valle Centro de $18,000 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+          "messageEn": "Hello, I saw your listing for the apartment in Del Valle Centro at $18,000 a month and I am interested. Before scheduling a visit I would like to confirm: Do you require a guarantor, or do you accept a legal policy? Could I see it this Saturday? Thank you.",
           "questions": [
             "¿Piden aval o aceptan póliza jurídica?"
           ]
@@ -1420,6 +1423,7 @@
           },
           "why": "Queda a 30 min de Casa de Dani, tu trayecto más largo. Falta confirmar mascota chica.",
           "message": "Hola, vi su anuncio del departamento en Nápoles de $17,200 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Aceptan una mascota chica? ¿Tiene terraza o algún espacio exterior? ¿Cuánto es el mantenimiento y qué incluye? ¿De cuánto es el depósito? ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+          "messageEn": "Hello, I saw your listing for the apartment in Nápoles at $17,200 a month and I am interested. Before scheduling a visit I would like to confirm: Do you accept a small pet? Does it have a terrace or any outdoor space? How much is the maintenance fee and what does it include? How much is the deposit? Do you require a guarantor, or do you accept a legal policy? Could I see it this Saturday? Thank you.",
           "questions": [
             "¿Aceptan una mascota chica?",
             "¿Tiene terraza o algún espacio exterior?",
@@ -1607,6 +1611,7 @@
           },
           "why": "Queda a 30 min de Trabajo, tu trayecto más largo. Cumple con mascota chica y estacionamiento.",
           "message": "Hola, vi su anuncio del departamento en Del Valle Sur de $15,800 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+          "messageEn": "Hello, I saw your listing for the apartment in Del Valle Sur at $15,800 a month and I am interested. Before scheduling a visit I would like to confirm: Do you require a guarantor, or do you accept a legal policy? Could I see it this Saturday? Thank you.",
           "questions": [
             "¿Piden aval o aceptan póliza jurídica?"
           ]
@@ -1791,6 +1796,7 @@
           },
           "why": "Queda a 29 min de Casa de Dani, tu trayecto más largo. Cumple con mascota chica y estacionamiento y terraza o jardín.",
           "message": "Hola, vi su anuncio del departamento en Narvarte Poniente de $16,500 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+          "messageEn": "Hello, I saw your listing for the apartment in Narvarte Poniente at $16,500 a month and I am interested. Before scheduling a visit I would like to confirm: Do you require a guarantor, or do you accept a legal policy? Could I see it this Saturday? Thank you.",
           "questions": [
             "¿Piden aval o aceptan póliza jurídica?"
           ]
@@ -1996,6 +2002,7 @@
         },
         "why": "Queda a 26 min de Casa de Dani, tu trayecto más largo. Cumple con mascota chica y estacionamiento.",
         "message": "Hola, vi su anuncio del departamento en Del Valle Centro de $18,000 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+        "messageEn": "Hello, I saw your listing for the apartment in Del Valle Centro at $18,000 a month and I am interested. Before scheduling a visit I would like to confirm: Do you require a guarantor, or do you accept a legal policy? Could I see it this Saturday? Thank you.",
         "questions": [
           "¿Piden aval o aceptan póliza jurídica?"
         ]
@@ -2160,6 +2167,7 @@
         },
         "why": "Queda a 29 min de Casa de Dani, tu trayecto más largo. Cumple con mascota chica y estacionamiento y terraza o jardín.",
         "message": "Hola, vi su anuncio del departamento en Narvarte Poniente de $16,500 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+        "messageEn": "Hello, I saw your listing for the apartment in Narvarte Poniente at $16,500 a month and I am interested. Before scheduling a visit I would like to confirm: Do you require a guarantor, or do you accept a legal policy? Could I see it this Saturday? Thank you.",
         "questions": [
           "¿Piden aval o aceptan póliza jurídica?"
         ]
@@ -2322,6 +2330,7 @@
         },
         "why": "Queda a 30 min de Casa de Dani, tu trayecto más largo. Falta confirmar mascota chica.",
         "message": "Hola, vi su anuncio del departamento en Nápoles de $17,200 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Aceptan una mascota chica? ¿Tiene terraza o algún espacio exterior? ¿Cuánto es el mantenimiento y qué incluye? ¿De cuánto es el depósito? ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+        "messageEn": "Hello, I saw your listing for the apartment in Nápoles at $17,200 a month and I am interested. Before scheduling a visit I would like to confirm: Do you accept a small pet? Does it have a terrace or any outdoor space? How much is the maintenance fee and what does it include? How much is the deposit? Do you require a guarantor, or do you accept a legal policy? Could I see it this Saturday? Thank you.",
         "questions": [
           "¿Aceptan una mascota chica?",
           "¿Tiene terraza o algún espacio exterior?",
@@ -2489,6 +2498,7 @@
         },
         "why": "Queda a 30 min de Trabajo, tu trayecto más largo. Cumple con mascota chica y estacionamiento.",
         "message": "Hola, vi su anuncio del departamento en Del Valle Sur de $15,800 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+        "messageEn": "Hello, I saw your listing for the apartment in Del Valle Sur at $15,800 a month and I am interested. Before scheduling a visit I would like to confirm: Do you require a guarantor, or do you accept a legal policy? Could I see it this Saturday? Thank you.",
         "questions": [
           "¿Piden aval o aceptan póliza jurídica?"
         ]
@@ -2653,6 +2663,7 @@
         },
         "why": "Queda a 39 min de Trabajo, tu trayecto más largo. Cumple con mascota chica y estacionamiento y terraza o jardín.",
         "message": "Hola, vi su anuncio del departamento en Portales Sur de $14,700 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+        "messageEn": "Hello, I saw your listing for the apartment in Portales Sur at $14,700 a month and I am interested. Before scheduling a visit I would like to confirm: Do you require a guarantor, or do you accept a legal policy? Could I see it this Saturday? Thank you.",
         "questions": [
           "¿Piden aval o aceptan póliza jurídica?"
         ]
@@ -2811,6 +2822,7 @@
         },
         "why": "Queda a 41 min de Casa de Dani, tu trayecto más largo. Cumple con mascota chica.",
         "message": "Hola, vi su anuncio del departamento en Álamos de $13,900 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Cuánto es el mantenimiento y qué incluye? ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+        "messageEn": "Hello, I saw your listing for the apartment in Álamos at $13,900 a month and I am interested. Before scheduling a visit I would like to confirm: How much is the maintenance fee and what does it include? Do you require a guarantor, or do you accept a legal policy? Could I see it this Saturday? Thank you.",
         "questions": [
           "¿Cuánto es el mantenimiento y qué incluye?",
           "¿Piden aval o aceptan póliza jurídica?"
