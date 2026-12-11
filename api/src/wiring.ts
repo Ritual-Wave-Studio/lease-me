@@ -39,15 +39,17 @@ export function listingAgents(env: Env): {
     return { source: catalog, timeoutMs: timeout > 0 ? timeout : 120_000, rented: rentedListings(memoryCache()) };
   }
   const client = crearClienteJacobs({ url: env.JACOBS_MCP_URL, token: env.JACOBS_MCP_TOKEN });
-  // Una búsqueda de colonia y portal se paga una vez y se reutiliza mientras siga vigente (7 días por omisión).
-  const days = env.LISTINGS_CACHE_DAYS === undefined ? 7 : Number(env.LISTINGS_CACHE_DAYS);
+  // Una búsqueda de colonia y portal se paga una vez y se reutiliza mientras siga vigente (4 días por omisión).
+  const days = env.LISTINGS_CACHE_DAYS === undefined ? 4 : Number(env.LISTINGS_CACHE_DAYS);
+  // Lo que dice cada anuncio casi no cambia: su lectura dura más (21 días por omisión).
+  const readDays = Number(env.LISTINGS_READ_DAYS) > 0 ? Number(env.LISTINGS_READ_DAYS) : 21;
   const cached = days > 0;
   // Con la llave de servidor de Supabase, el caché sobrevive a los despliegues.
   const persisted =
     env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY ? supabaseCache({ url: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_KEY }) : undefined;
   const store = persisted ?? memoryCache();
   const jacobs = cached
-    ? cachedJacobs(client, { cache: store, ttlMs: days * 86_400_000, readTtlMs: days * 2 * 86_400_000, log: (m) => console.warn(m) })
+    ? cachedJacobs(client, { cache: store, ttlMs: days * 86_400_000, readTtlMs: readDays * 86_400_000, log: (m) => console.warn(m) })
     : client;
   const agents = jacobsAgents({
     jacobs,
@@ -61,7 +63,7 @@ export function listingAgents(env: Env): {
   });
   // Leer portales en vivo tarda (Lamudi llega a 40 s por consulta) y una misión revisa hasta 60 anuncios.
   const source = cached
-    ? { ...agents.source, label: `${agents.source.label}; caché de ${days} ${days === 1 ? "día" : "días"} ${persisted ? "en Supabase" : "en memoria"}` }
+    ? { ...agents.source, label: `${agents.source.label}; caché de ${days} ${days === 1 ? "día" : "días"} ${persisted ? "en Supabase" : "en memoria"}, lecturas ${readDays} días` }
     : agents.source;
   // La página de cada anuncio (lo caro) se lee al abrir la carta, salvo DETAILS=mission.
   const detailsOnDemand = env.DETAILS !== "mission";

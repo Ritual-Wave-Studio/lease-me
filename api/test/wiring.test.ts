@@ -20,11 +20,17 @@ describe("listingAgents", () => {
     for (const c of listingAgents({}).source.colonias()) expect(names).toContain(c.name);
   });
 
+  it("las lecturas de anuncio duran 21 días; LISTINGS_READ_DAYS lo cambia", () => {
+    const base = { JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t" };
+    expect(listingAgents(base).source.label).toMatch(/lecturas 21 días/);
+    expect(listingAgents({ ...base, LISTINGS_READ_DAYS: "30" }).source.label).toMatch(/lecturas 30 días/);
+  });
+
   it("con SUPABASE_URL y SUPABASE_SERVICE_KEY el caché vive en Supabase; si no, en memoria", () => {
     const base = { JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t" };
     expect(listingAgents(base).source.label).toMatch(/en memoria/);
     const persisted = listingAgents({ ...base, SUPABASE_URL: "https://x.supabase.co", SUPABASE_SERVICE_KEY: "sk" });
-    expect(persisted.source.label).toMatch(/caché de 7 días en Supabase/);
+    expect(persisted.source.label).toMatch(/caché de 4 días en Supabase/);
   });
 
   it("siempre hay dónde marcar anuncios rentados, también con la muestra", async () => {
@@ -62,9 +68,9 @@ describe("listingAgents", () => {
     expect(listingAgents(base).source.label).toMatch(/por dirección/);
     expect(listingAgents({ ...base, GEOCODER: "none" }).source.label).not.toMatch(/por dirección/);
   });
-  it("con Jacobs reutiliza búsquedas por 7 días; LISTINGS_CACHE_DAYS lo cambia y 0 lo apaga", () => {
+  it("con Jacobs reutiliza búsquedas por 4 días; LISTINGS_CACHE_DAYS lo cambia y 0 lo apaga", () => {
     const base = { JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t" };
-    expect(listingAgents(base).source.label).toMatch(/caché de 7 días/);
+    expect(listingAgents(base).source.label).toMatch(/caché de 4 días/);
     expect(listingAgents({ ...base, LISTINGS_CACHE_DAYS: "1" }).source.label).toMatch(/caché de 1 día\b/);
     expect(listingAgents({ ...base, LISTINGS_CACHE_DAYS: "0" }).source.label).not.toMatch(/caché/);
     // Con caché la misión sabe qué colonias ya están guardadas; sin él, no.
