@@ -1016,6 +1016,7 @@ a.btn--violet {
 }
 
 /* Inicio de sesión (cuenta de los jueces) */
+.screen.auth { grid-template-columns: 1fr; }
 .auth { display: grid; place-items: center; min-height: calc(100vh - var(--topbar-h)); }
 .auth__card { display: grid; gap: 14px; width: min(380px, 92vw); padding: 28px; background: var(--surface); border: var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
 .auth__card h1 { margin: 0; font-family: var(--font-title); font-size: 26px; }
@@ -1025,7 +1026,8 @@ a.btn--violet {
 .auth__card button { padding: 12px; border: var(--border); border-radius: 10px; background: var(--violet); color: #fff; font: inherit; font-weight: 700; cursor: pointer; box-shadow: var(--shadow); }
 .auth__card button:disabled { opacity: 0.6; cursor: wait; }
 .auth__error { margin: 0; color: var(--danger); font-weight: 600; }
-.auth__logout { position: fixed; right: 16px; bottom: 16px; z-index: 50; padding: 8px 14px; border: var(--border); border-radius: 10px; background: var(--surface); font: inherit; cursor: pointer; }
+/* Arriba, en la barra, a la izquierda del botón de idioma (abajo se encimaba con Continuar). */
+.auth__logout { position: fixed; top: calc(var(--topbar-h) / 2); transform: translateY(-50%); right: 88px; z-index: 50; padding: 8px 14px; border: var(--border); border-radius: 10px; background: var(--surface); font: inherit; cursor: pointer; }
 
 /* Buscar lugar por nombre */
 .place-search { display: grid; gap: 6px; margin: 8px 0; }
