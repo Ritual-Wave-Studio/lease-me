@@ -18,6 +18,13 @@ describe("memoryStore", () => {
     expect(store.running()).toBe(1);
   });
 
+  it("guarda las anclas y la ficha de cada misión, para poder repetirla", () => {
+    const store = memoryStore();
+    expect(store.record("m1")).toBeNull();
+    store.create(record);
+    expect(store.record("m1")).toEqual(record);
+  });
+
   it("el resultado sale de los eventos, con las cartas de mayor a menor match", () => {
     const store = memoryStore();
     store.create(record);
