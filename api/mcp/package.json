@@ -1,0 +1,12 @@
+{
+  "name": "@leaseme/mcp",
+  "private": true,
+  "type": "module",
+  "description": "Conector MCP de Leaseme: lanzar misiones, ver cartas, duelo y expediente desde Claude, ChatGPT o Deska.",
+  "scripts": {
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "zod": "^4.1.0"
+  }
+}

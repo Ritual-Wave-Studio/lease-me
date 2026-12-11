@@ -1,7 +1,8 @@
 import type { Card, Discarded, MissionEvent, MissionResult } from "@leaseme/shared";
-import type { MissionStore } from "../ports";
+import type { MissionRecord, MissionStore } from "../ports";
 
 interface Entry {
+  record: MissionRecord;
   events: MissionEvent[];
   listeners: Set<(event: MissionEvent) => void>;
 }
@@ -20,10 +21,11 @@ export function memoryStore(opts: { maxMissions?: number } = {}): MissionStore {
 
   return {
     create(record) {
-      missions.set(record.missionId, { events: [], listeners: new Set() });
+      missions.set(record.missionId, { record, events: [], listeners: new Set() });
       while (missions.size > maxMissions) missions.delete(missions.keys().next().value!);
     },
     has: (missionId) => missions.has(missionId),
+    record: (missionId) => missions.get(missionId)?.record ?? null,
     append(event) {
       const entry = missions.get(event.missionId);
       if (!entry) return;

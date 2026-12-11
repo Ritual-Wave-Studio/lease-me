@@ -3,7 +3,12 @@ import type { OutgoingHttpHeaders } from "node:http";
 import cors from "@fastify/cors";
 import type { MissionEvent } from "@leaseme/shared";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
+import { montarMcp } from "../../mcp/src/montar.ts";
+import { crearServidorMcp } from "../../mcp/src/servidor.ts";
+import type { GastoDiario } from "../../mcp/src/servicio.ts";
+import { servicioMision } from "../mcp/servicio";
 import { runMission, type MissionDeps } from "../mission/runner";
+import type { MissionRecord } from "../ports";
 import { InvalidRequest, parseAnchors, parseBody, parseCriteria, parseMinutes } from "./validate";
 
 export interface AppDeps extends MissionDeps {
@@ -14,6 +19,8 @@ export interface AppDeps extends MissionDeps {
   /** En /replay, la espera más larga entre dos eventos. */
   replayMaxGapMs?: number;
   logger?: boolean;
+  /** Conector MCP en /mcp. Sin tokens no se monta. */
+  mcp?: { tokens: string[]; gasto: GastoDiario };
 }
 
 const HEARTBEAT_MS = 15_000;
@@ -53,6 +60,20 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     return deps.zones.zones(parseAnchors(body.anchors), idealMin, maxMin);
   });
 
+  /** Lanza una misión (la app y el conector MCP usan esta misma). Nulo si hay demasiadas en curso. */
+  const launch = (anchors: MissionRecord["anchors"], criteria: MissionRecord["criteria"]): string | null => {
+    if (store.running() >= maxRunning) return null;
+    const record: MissionRecord = { missionId: randomUUID(), anchors, criteria };
+    store.create(record);
+    void runMission(missionDeps, record); // nunca lanza: los fallos terminan como evento de error
+    return record.missionId;
+  };
+
+  if (deps.mcp && deps.mcp.tokens.length > 0) {
+    const servidor = crearServidorMcp(servicioMision({ store, launch, gasto: deps.mcp.gasto }), deps.mcp.gasto);
+    montarMcp(app, servidor, { tokens: deps.mcp.tokens });
+  }
+
   // Un reintento con la misma llave (cabecera Idempotency-Key) devuelve la misión ya lanzada.
   const launched = new Map<string, string>();
 
@@ -62,21 +83,15 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     const known = key ? launched.get(key) : undefined;
     if (known && store.has(known)) return { missionId: known };
     const body = parseBody(request.body);
-    const record = {
-      missionId: randomUUID(),
-      anchors: parseAnchors(body.anchors),
-      criteria: parseCriteria(body.criteria),
-    };
-    if (store.running() >= maxRunning) {
+    const missionId = launch(parseAnchors(body.anchors), parseCriteria(body.criteria));
+    if (!missionId) {
       return reply.code(429).send({ error: "Hay demasiadas misiones en curso. Intenta en un momento." });
     }
-    store.create(record);
     if (key) {
-      launched.set(key, record.missionId);
+      launched.set(key, missionId);
       if (launched.size > 500) launched.delete(launched.keys().next().value!);
     }
-    void runMission(missionDeps, record); // nunca lanza: los fallos terminan como evento de error
-    return { missionId: record.missionId };
+    return { missionId };
   });
 
   app.get("/missions/:id", async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {

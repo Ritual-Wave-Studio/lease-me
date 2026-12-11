@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listingAgents } from "../src/wiring";
+import { listingAgents, mcpConfig } from "../src/wiring";
 
 describe("listingAgents", () => {
   it("sin datos de Jacobs usa el catálogo de muestra y el verificador local", () => {
@@ -29,5 +29,19 @@ describe("listingAgents", () => {
     const base = { JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t" };
     expect(listingAgents(base).source.label).toMatch(/por dirección/);
     expect(listingAgents({ ...base, GEOCODER: "none" }).source.label).not.toMatch(/por dirección/);
+  });
+});
+
+describe("mcpConfig", () => {
+  it("sin LEASEME_MCP_TOKENS no hay conector", () => {
+    expect(mcpConfig({})).toBeUndefined();
+    expect(mcpConfig({ LEASEME_MCP_TOKENS: " , " })).toBeUndefined();
+  });
+
+  it("toma los tokens separados por coma y un tope diario de 25 USD si no se dice otro", async () => {
+    const c = mcpConfig({ LEASEME_MCP_TOKENS: "uno, dos" });
+    expect(c?.tokens).toEqual(["uno", "dos"]);
+    expect(await c?.gasto.restante()).toBe(25);
+    expect(await mcpConfig({ LEASEME_MCP_TOKENS: "x", LEASEME_TOPE_DIARIO_USD: "5" })?.gasto.restante()).toBe(5);
   });
 });

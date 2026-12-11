@@ -6,6 +6,7 @@ import { circleZones } from "../src/adapters/circleZones";
 import { estimateRoutes } from "../src/adapters/estimateRoutes";
 import { memoryStore } from "../src/adapters/memoryStore";
 import { buildApp, type AppDeps } from "../src/http/app";
+import { gastoDiario } from "../src/mcp/servicio";
 import type { MissionStore } from "../src/ports";
 import { anchors, criteria } from "./helpers";
 
@@ -250,5 +251,43 @@ describe("GET /missions/:id/replay", () => {
     const { events } = await reading;
     expect(events.map((e) => e.seq)).toEqual(events.map((_, i) => i + 1));
     expect(events.at(-1)!.type).toBe("mission_done");
+  });
+});
+
+describe("/mcp", () => {
+  const TOKEN = "token-de-prueba";
+  const rpc = (base: string, body: unknown, token: string | null = TOKEN) =>
+    fetch(`${base}/mcp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(body),
+    });
+
+  it("sin tokens configurados no existe la ruta", async () => {
+    const { base } = await start();
+    expect((await rpc(base, { jsonrpc: "2.0", id: 1, method: "ping" })).status).toBe(404);
+  });
+
+  it("sin token válido responde 401", async () => {
+    const { base } = await start({ mcp: { tokens: [TOKEN], gasto: gastoDiario({ topeUsd: 25 }) } });
+    expect((await rpc(base, { jsonrpc: "2.0", id: 1, method: "ping" }, "otro")).status).toBe(401);
+  });
+
+  it("lanzar_mision corre la misma misión que la app y cartas trae su resultado", async () => {
+    const { base, store } = await start({ mcp: { tokens: [TOKEN], gasto: gastoDiario({ topeUsd: 25 }) } });
+    const init = await rpc(base, { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } });
+    expect(init.status).toBe(200);
+    const lanzar = await rpc(base, {
+      jsonrpc: "2.0", id: 2, method: "tools/call",
+      params: { name: "lanzar_mision", arguments: { anclas: anchors, ficha: criteria } },
+    });
+    const { result } = (await lanzar.json()) as { result: { structuredContent: { mission_id: string } } };
+    const missionId = result.structuredContent.mission_id;
+    expect(store.has(missionId)).toBe(true);
+    await waitDone(base, missionId);
+    const cartas = await rpc(base, { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "cartas", arguments: { mission_id: missionId } } });
+    const body = (await cartas.json()) as { result: { structuredContent: { estado: string; cartas: unknown[] } } };
+    expect(body.result.structuredContent.estado).toBe("done");
+    expect(body.result.structuredContent.cartas).toHaveLength(store.result(missionId)!.cards.length);
   });
 });
