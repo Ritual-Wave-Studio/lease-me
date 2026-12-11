@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { avalFact, duel, type Card, type CriterionId, type DuelRow } from "@leaseme/shared";
 import { t } from "../i18n";
 import { minutes, money } from "../lib/format";
+import type { MissionClient } from "../data/missionClient";
 import { useStore } from "../state/store";
 
 type Lang = "es" | "en";
@@ -28,7 +29,7 @@ function value(row: DuelRow, v: number | null, lang: Lang): string {
 
 const points = (n: number) => String(Math.round(n * 10) / 10);
 
-export function Duelo() {
+export function Duelo({ client }: { client?: Partial<Pick<MissionClient, "getCardDetail">> } = {}) {
   const { state, dispatch } = useStore();
   const { mission, dismissed, lang } = state;
   const [weights, setWeights] = useState<Partial<Record<CriterionId, 1 | 2>>>({});
@@ -36,6 +37,25 @@ export function Duelo() {
   const a = find(state.duel?.a);
   const b = find(state.duel?.b);
   const close = () => dispatch({ type: "closeDuel" });
+
+  // Para decidir entre dos, se lee la ficha completa de ambas (la API guarda la lectura y no la cobra dos veces).
+  const getDetail = client?.getCardDetail;
+  const [reading, setReading] = useState(0);
+  useEffect(() => {
+    const ids = [state.duel?.a, state.duel?.b].filter((id): id is string => Boolean(id));
+    if (!getDetail || !mission.id || ids.length === 0) return;
+    let live = true;
+    setReading(ids.length);
+    for (const id of ids) {
+      getDetail(mission.id, id)
+        .then((card) => live && dispatch({ type: "cardUpdated", card }))
+        .catch(() => {})
+        .finally(() => live && setReading((n) => n - 1));
+    }
+    return () => {
+      live = false;
+    };
+  }, [getDetail, mission.id, state.duel?.a, state.duel?.b, dispatch]);
 
   if (!a || !b) {
     return (
@@ -93,6 +113,8 @@ export function Duelo() {
           </button>
         </div>
       </header>
+
+      {reading > 0 && <p className="notice small">{t(lang, "duel_reading")}</p>}
 
       <div className="duel__heads">
         {head(a, "a")}
