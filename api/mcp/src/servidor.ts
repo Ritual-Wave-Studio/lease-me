@@ -75,8 +75,10 @@ function herramienta<S extends z.ZodType>(
         return await fn(p.data, ctx);
       } catch (e) {
         if (e instanceof ErrorDeclarado) return mal(e);
-        // El detalle interno va al log del servidor, nunca al cliente.
-        console.error(`[mcp] ${name}:`, e);
+        // Ni el cliente ni el log reciben el mensaje o el stack: pueden traer cadenas de conexión.
+        // Solo el tipo de error y la tool; el detalle se busca en el log del servicio que falló.
+        const tipo = e instanceof Error ? e.constructor.name : typeof e;
+        console.error(`[mcp] ${name}: fallo del servicio (${tipo})`);
         return mal(new ErrorDeclarado("servicio", "El servicio de la misión falló. Intenta de nuevo en un momento."));
       }
     },

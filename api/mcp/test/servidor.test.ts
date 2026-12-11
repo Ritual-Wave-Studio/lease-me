@@ -182,3 +182,19 @@ test("manejarHttp habla Request/Response estándar", async () => {
   assert.equal(res.status, 200);
   assert.equal((await res.json()).result.tools.length, 7);
 });
+
+test("el log de un error interno no guarda su mensaje ni su stack (Kerckhoffs EA-169)", async () => {
+  const { servicio } = servicioFalso();
+  servicio.expediente = async () => { throw new Error("postgres://usuario:clave@db/leaseme"); };
+  const original = console.error;
+  const log: string[] = [];
+  console.error = (...a: unknown[]) => { log.push(a.map((x) => (x instanceof Error ? `${x.message} ${x.stack}` : String(x))).join(" ")); };
+  try {
+    await llamar(crearServidorMcp(servicio, gasto(10)), "expediente", { mission_id: "m1" });
+  } finally {
+    console.error = original;
+  }
+  assert.equal(log.length, 1);
+  assert.doesNotMatch(log[0], /clave|postgres:/);
+  assert.match(log[0], /expediente/);
+});
