@@ -1,0 +1,198 @@
+// Une los agentes de api/agents (Explorador, Lector y Verificador, que llaman a Jacobs)
+// con los puertos de la misión. El buscador y el verificador comparten los anuncios
+// originales de Jacobs, por eso salen juntos de una sola función.
+import type { ChipFacts, ChipId, Criteria } from "@leaseme/shared";
+import type { JacobsAnuncio } from "../../agents/src/contrato-jacobs.ts";
+import { explorar, MAX_COLONIAS } from "../../agents/src/explorador.ts";
+import type { ClienteJacobs } from "../../agents/src/jacobs.ts";
+import { completar } from "../../agents/src/lector.ts";
+import { verificar } from "../../agents/src/verificador.ts";
+import type { Colonia, Issue, ListingSource, SourceListing, Verifier } from "../ports";
+
+/** Se pide por encima del presupuesto para que la mediana de la colonia no salga recortada. */
+const PRICE_MARGIN = 1.5;
+const MIN_FOR_MEDIAN = 5;
+/** Los portales no dan coordenadas en el listado: el anuncio se ubica cerca del centro de su colonia. */
+const SPREAD_METERS = 250;
+
+interface Original {
+  anuncio: JacobsAnuncio;
+  colonia: Colonia;
+}
+
+const idOf = (a: JacobsAnuncio) => `${a.source}:${a.sourceId}`;
+const noop = () => {};
+
+function hash(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** Punto fijo para cada anuncio, a no más de SPREAD_METERS del centro de la colonia. */
+function near(colonia: Colonia, id: string) {
+  const angle = ((hash(id) % 3600) / 3600) * 2 * Math.PI;
+  const dist = ((hash(`${id}#`) % 1000) / 1000) * SPREAD_METERS;
+  return {
+    lat: colonia.lat + (dist * Math.sin(angle)) / 111_320,
+    lng: colonia.lng + (dist * Math.cos(angle)) / (111_320 * Math.cos((colonia.lat * Math.PI) / 180)),
+  };
+}
+
+const yesNo = (value: boolean | null | undefined, whenTrue: "yes" | "no"): "yes" | "no" | undefined =>
+  value === null || value === undefined ? undefined : value ? whenTrue : whenTrue === "yes" ? "no" : "yes";
+
+const CHIP_FIELD: Partial<Record<ChipId, string>> = {
+  pet_small: "petsAllowed",
+  furnished: "furnished",
+  no_aval: "requiresAval",
+  parking: "parking",
+};
+
+/** Sin precio, m², recámaras o baños no se puede comparar contra la ficha: el anuncio no entra. */
+export function toSourceListing({ anuncio: a, colonia }: Original): SourceListing | null {
+  if (a.price === null || a.m2 === null || a.beds === null || a.baths === null) return null;
+  const id = idOf(a);
+
+  const facts: Partial<ChipFacts> = {};
+  const pets = yesNo(a.petsAllowed, "yes");
+  if (pets) facts.pet_small = pets;
+  if (pets === "no") facts.pet_large = "no"; // "se aceptan mascotas" no dice de qué tamaño
+  const furnished = yesNo(a.furnished, "yes");
+  if (furnished) facts.furnished = furnished;
+  const noAval = yesNo(a.requiresAval, "no");
+  if (noAval) facts.no_aval = noAval;
+  if (a.parking !== null) facts.parking = a.parking > 0 ? "yes" : "no";
+
+  const quotes: Partial<Record<ChipId, string>> = {};
+  for (const chip of Object.keys(facts) as ChipId[]) {
+    const quote = a.evidence.find((e) => e.field === CHIP_FIELD[chip] && e.value !== "no_dice")?.quote;
+    if (quote) quotes[chip] = quote;
+  }
+
+  return {
+    facts,
+    quotes,
+    listing: {
+      id,
+      source: a.source,
+      sourceId: a.sourceId,
+      url: a.url,
+      title: a.title ?? `Departamento en ${colonia.name}`,
+      price: a.price,
+      m2: a.m2,
+      beds: a.beds,
+      baths: a.baths,
+      ...(a.parking !== null ? { parking: a.parking } : {}),
+      ...near(colonia, id),
+      colonia: colonia.name,
+      alcaldia: colonia.alcaldia,
+      photos: [],
+      description: a.description ?? "",
+      ...(a.phone ? { phone: a.phone } : {}),
+      ...(a.deposit !== null ? { deposit: a.deposit } : {}),
+      ...(a.maintenance !== null ? { maintenance: a.maintenance } : {}),
+      ...(a.publishedAt ? { publishedAt: a.publishedAt } : {}),
+      // El nombre de quien publica no se pasa a la misión.
+    },
+  };
+}
+
+const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+
+function median(values: number[]): number | null {
+  if (values.length < MIN_FOR_MEDIAN) return null;
+  const sorted = [...values].sort((x, y) => x - y);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+export function jacobsAgents(opts: {
+  jacobs: ClienteJacobs;
+  colonias: Colonia[];
+  /** Facebook Marketplace como quinta fuente. */
+  facebook?: boolean;
+  maxColonias?: number;
+}): { source: ListingSource; verifier: Verifier } {
+  const { jacobs } = opts;
+  const originals = new Map<string, Original>();
+
+  const source: ListingSource = {
+    label: "Jacobs (Inmuebles24, Lamudi, Vivanuncios y Pincali; ubicación aproximada por colonia)",
+    maxColonias: opts.maxColonias ?? MAX_COLONIAS,
+    colonias: () => opts.colonias,
+
+    async search(colonia: Colonia, criteria: Criteria) {
+      const found = await explorar(
+        [{ nombre: colonia.name, alcaldia: colonia.alcaldia, centro: { lat: colonia.lat, lng: colonia.lng } }],
+        {
+          jacobs,
+          emitir: noop,
+          facebook: opts.facebook ?? false,
+          filtros: {
+            max_price: Math.round(criteria.maxPrice * PRICE_MARGIN),
+            beds: criteria.beds,
+            baths: criteria.baths,
+            min_m2: criteria.minM2,
+          },
+        },
+      );
+      if (found.anuncios.length === 0 && (found.jacobsCaido || found.topeDiario)) {
+        throw new Error(
+          found.topeDiario
+            ? `El investigador llegó a su tope diario al buscar en ${colonia.name}`
+            : `El investigador no respondió al buscar en ${colonia.name}`,
+        );
+      }
+      const out: SourceListing[] = [];
+      for (const anuncio of found.anuncios) {
+        const original = { anuncio, colonia };
+        const item = toSourceListing(original);
+        if (!item) continue;
+        originals.set(item.listing.id, original);
+        out.push(item);
+      }
+      return out;
+    },
+
+    async enrich(items: SourceListing[]) {
+      return Promise.all(
+        items.map(async (item) => {
+          const original = originals.get(item.listing.id);
+          if (!original) return item;
+          const { anuncio } = await completar(original.anuncio, { jacobs, emitir: noop });
+          const detailed = { anuncio, colonia: original.colonia };
+          const next = toSourceListing(detailed);
+          if (!next) return item;
+          originals.set(item.listing.id, detailed);
+          return next;
+        }),
+      );
+    },
+  };
+
+  const verifier: Verifier = {
+    label: "Verificador con señales de Jacobs",
+    async verify(read: SourceListing[]) {
+      // El verificador compara por colonia: se usa el nombre de la colonia buscada, no el del portal.
+      const anuncios = read.flatMap((item) => {
+        const original = originals.get(item.listing.id);
+        return original ? [{ ...original.anuncio, colonia: original.colonia.name }] : [];
+      });
+      const prices = new Map<string, number[]>();
+      for (const a of anuncios) {
+        if (a.price !== null) prices.set(a.colonia, [...(prices.get(a.colonia) ?? []), a.price]);
+      }
+      const medians = Object.fromEntries([...prices].map(([name, list]) => [name, median(list)]));
+
+      const { checks } = await verificar(anuncios, medians, { jacobs, emitir: noop });
+      const issues = new Map<string, Issue>();
+      for (const [id, check] of checks) {
+        if (check.status !== "ok") issues.set(id, { status: check.status, reason: sentence(check.reasons.join("; ")) });
+      }
+      return { unique: read.filter((item) => issues.get(item.listing.id)?.status !== "duplicate"), issues };
+    },
+  };
+
+  return { source, verifier };
+}

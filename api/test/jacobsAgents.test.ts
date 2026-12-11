@@ -1,0 +1,204 @@
+import { describe, expect, it } from "vitest";
+import type { BuscarAnunciosIn, JacobsAnuncio, LeerAnuncioIn, SenalesRiesgoIn } from "../agents/src/contrato-jacobs.ts";
+import type { ClienteJacobs } from "../agents/src/jacobs.ts";
+import { jacobsAgents } from "../src/adapters/jacobsAgents";
+import type { Colonia } from "../src/ports";
+import { criteria } from "./helpers";
+
+const ROMA: Colonia = { name: "Roma Norte", alcaldia: "Cuauhtémoc", lat: 19.4195, lng: -99.1625 };
+
+let n = 0;
+function anuncio(over: Partial<JacobsAnuncio> = {}): JacobsAnuncio {
+  n += 1;
+  return {
+    source: "inmuebles24",
+    sourceId: `j${n}`,
+    url: `https://example.com/j/${n}`,
+    title: `Depa ${n}`,
+    price: 18000,
+    maintenance: null,
+    deposit: null,
+    m2: 70,
+    beds: 2,
+    baths: 1,
+    parking: 1,
+    colonia: "Roma Nte.",
+    alcaldia: "Cuauhtemoc",
+    street: null,
+    description: `Departamento iluminado número ${n} con vista al parque`,
+    phone: null,
+    publisher: "Nombre De Alguien",
+    publishedAt: null,
+    petsAllowed: true,
+    furnished: null,
+    requiresAval: true,
+    evidence: [
+      { field: "petsAllowed", value: "true", quote: "Se aceptan mascotas" },
+      { field: "requiresAval", value: "true", quote: "Se pide aval con propiedad" },
+    ],
+    ...over,
+  };
+}
+
+interface Fake {
+  jacobs: ClienteJacobs;
+  searches: BuscarAnunciosIn[];
+  reads: LeerAnuncioIn[];
+  signals: SenalesRiesgoIn[];
+}
+
+function fake(opts: {
+  byPortal?: Partial<Record<string, JacobsAnuncio[]>>;
+  down?: boolean;
+  detail?: (url: string) => JacobsAnuncio | null;
+  fraudFor?: string;
+}): Fake {
+  const f: Fake = { searches: [], reads: [], signals: [], jacobs: null as unknown as ClienteJacobs };
+  const down = { error: { codigo: "proveedor" as const, motivo: "sin respuesta", costo_usd: 0 } };
+  f.jacobs = {
+    buscarAnuncios: async (i) => {
+      f.searches.push(i);
+      if (opts.down) return down;
+      return {
+        anuncios: opts.byPortal?.[i.portal] ?? [],
+        parcial: false,
+        citas_descartadas: 0,
+        provider_status: {},
+        costo_usd: 0.01,
+        url_listado: null,
+      };
+    },
+    leerAnuncio: async (i) => {
+      f.reads.push(i);
+      return { anuncio: opts.detail?.(i.url) ?? null, parcial: false, citas_descartadas: 0, provider_status: {}, costo_usd: 0.01 };
+    },
+    senalesDeRiesgo: async (i) => {
+      f.signals.push(i);
+      const senales =
+        opts.fraudFor && i.phone === opts.fraudFor
+          ? [{ tipo: "reporte_fraude" as const, detalle: "foro", url: "https://example.com/foro", quote: "Este número pide depósito y desaparece" }]
+          : [];
+      return { senales, provider_status: {}, costo_usd: 0.01 };
+    },
+  };
+  return f;
+}
+
+const meters = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) =>
+  Math.hypot((a.lat - b.lat) * 111_320, (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180));
+
+describe("jacobsAgents · buscador", () => {
+  it("busca en los cuatro portales base con la ficha y sin Facebook si no se pide", async () => {
+    const f = fake({ byPortal: { inmuebles24: [anuncio()] } });
+    const { source } = jacobsAgents({ jacobs: f.jacobs, colonias: [ROMA] });
+    await source.search(ROMA, criteria);
+    expect(f.searches.map((s) => s.portal).sort()).toEqual(["inmuebles24", "lamudi", "pincali", "trovit", "vivanuncios"]);
+    expect(f.searches[0]).toMatchObject({ colonia: "Roma Norte", alcaldia: "Cuauhtémoc" });
+    expect(f.searches[0].filtros).toEqual({ max_price: 30000, beds: 2, baths: 1, min_m2: 50 });
+  });
+
+  it("convierte un anuncio de Jacobs al contrato de la misión, con datos y citas", async () => {
+    const a = anuncio({ deposit: 18000, phone: "5512345678" });
+    const { source } = jacobsAgents({ jacobs: fake({ byPortal: { inmuebles24: [a] } }).jacobs, colonias: [ROMA] });
+    const [item] = await source.search(ROMA, criteria);
+    expect(item.listing).toMatchObject({
+      id: `inmuebles24:${a.sourceId}`,
+      source: "inmuebles24",
+      url: a.url,
+      title: a.title,
+      price: 18000,
+      m2: 70,
+      beds: 2,
+      baths: 1,
+      parking: 1,
+      deposit: 18000,
+      phone: "5512345678",
+      colonia: "Roma Norte",
+      alcaldia: "Cuauhtémoc",
+      photos: [],
+    });
+    expect(item.listing.maintenance).toBeUndefined();
+    expect(item.facts).toEqual({ pet_small: "yes", parking: "yes", no_aval: "no" });
+    expect(item.quotes).toEqual({ pet_small: "Se aceptan mascotas", no_aval: "Se pide aval con propiedad" });
+  });
+
+  it("no pasa el nombre de quien publica y ubica el anuncio cerca del centro de la colonia", async () => {
+    const { source } = jacobsAgents({ jacobs: fake({ byPortal: { lamudi: [anuncio({ source: "lamudi" })] } }).jacobs, colonias: [ROMA] });
+    const [item] = await source.search(ROMA, criteria);
+    expect(JSON.stringify(item)).not.toContain("Nombre De Alguien");
+    expect(item.listing.publisher).toBeUndefined();
+    expect(meters(item.listing, ROMA)).toBeLessThan(400);
+  });
+
+  it("deja fuera los anuncios sin precio, m², recámaras o baños", async () => {
+    const ok = anuncio();
+    const lista = [anuncio({ price: null }), anuncio({ m2: null }), anuncio({ beds: null }), anuncio({ baths: null }), ok];
+    const { source } = jacobsAgents({ jacobs: fake({ byPortal: { pincali: lista } }).jacobs, colonias: [ROMA] });
+    const found = await source.search(ROMA, criteria);
+    expect(found.map((i) => i.listing.sourceId)).toEqual([ok.sourceId]);
+  });
+
+  it("si el investigador no responde, falla en vez de devolver una lista vacía", async () => {
+    const { source } = jacobsAgents({ jacobs: fake({ down: true }).jacobs, colonias: [ROMA] });
+    await expect(source.search(ROMA, criteria)).rejects.toThrow(/investigador/i);
+  });
+
+  it("declara sus colonias y un tope por misión", () => {
+    const { source } = jacobsAgents({ jacobs: fake({}).jacobs, colonias: [ROMA] });
+    expect(source.colonias()).toEqual([ROMA]);
+    expect(source.maxColonias).toBe(6);
+    expect(source.label).toMatch(/Jacobs/);
+  });
+});
+
+describe("jacobsAgents · lector", () => {
+  it("completa lo que faltaba con el detalle del anuncio", async () => {
+    const a = anuncio({ petsAllowed: null, evidence: [] });
+    const f = fake({
+      byPortal: { inmuebles24: [a] },
+      detail: () => ({ ...a, deposit: 36000, petsAllowed: false, evidence: [{ field: "petsAllowed", value: "false", quote: "No mascotas" }] }),
+    });
+    const { source } = jacobsAgents({ jacobs: f.jacobs, colonias: [ROMA] });
+    const found = await source.search(ROMA, criteria);
+    const [item] = await source.enrich!(found);
+    expect(f.reads).toEqual([{ url: a.url, portal: "inmuebles24" }]);
+    expect(item.listing.id).toBe(found[0].listing.id);
+    expect(item.listing.deposit).toBe(36000);
+    expect(item.facts.pet_small).toBe("no");
+    expect(item.facts.pet_large).toBe("no");
+    expect(item.quotes.pet_small).toBe("No mascotas");
+    expect(item.listing).toMatchObject({ lat: found[0].listing.lat, lng: found[0].listing.lng });
+  });
+});
+
+describe("jacobsAgents · verificador", () => {
+  it("marca el duplicado entre portales y se queda con el portal de mayor prioridad", async () => {
+    const texto = "Hermoso departamento con balcón, cocina integral y mucha luz natural";
+    const a = anuncio({ description: texto });
+    const b = anuncio({ source: "vivanuncios", description: texto });
+    const f = fake({ byPortal: { inmuebles24: [a], vivanuncios: [b] } });
+    const { source, verifier } = jacobsAgents({ jacobs: f.jacobs, colonias: [ROMA] });
+    const read = await source.search(ROMA, criteria);
+    const { unique, issues } = await verifier.verify(read);
+    expect(unique.map((i) => i.listing.id)).toEqual([`inmuebles24:${a.sourceId}`]);
+    expect(issues.get(`vivanuncios:${b.sourceId}`)).toEqual({
+      status: "duplicate",
+      reason: `Duplicado de inmuebles24:${a.sourceId}.`,
+    });
+  });
+
+  it("marca sospechoso por frase de riesgo y por reporte de fraude del teléfono", async () => {
+    const frase = anuncio({ description: "Urge. Pago por adelantado para apartar, estoy fuera del país" });
+    const fraude = anuncio({ phone: "5500000000" });
+    const limpio = anuncio({ phone: "5511111111" });
+    const f = fake({ byPortal: { inmuebles24: [frase, fraude, limpio] }, fraudFor: "5500000000" });
+    const { source, verifier } = jacobsAgents({ jacobs: f.jacobs, colonias: [ROMA] });
+    const read = await source.search(ROMA, criteria);
+    const { unique, issues } = await verifier.verify(read);
+    expect(unique).toHaveLength(3);
+    expect(issues.get(`inmuebles24:${frase.sourceId}`)).toMatchObject({ status: "suspicious", reason: expect.stringMatching(/frase de riesgo/i) });
+    expect(issues.get(`inmuebles24:${fraude.sourceId}`)).toMatchObject({ status: "suspicious", reason: expect.stringMatching(/reporte de fraude/i) });
+    expect(issues.has(`inmuebles24:${limpio.sourceId}`)).toBe(false);
+    expect(f.signals.map((s) => s.phone).sort()).toEqual(["5500000000", "5511111111"]);
+  });
+});
