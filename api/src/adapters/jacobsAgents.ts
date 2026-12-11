@@ -199,7 +199,7 @@ function median(values: number[]): number | null {
 
 export function jacobsAgents(opts: {
   /** Con hasSearch (el caché delante), la misión sabe qué colonias ya están guardadas. */
-  jacobs: ClienteJacobs & { hasSearch?(input: BuscarAnunciosIn): Promise<boolean> };
+  jacobs: ClienteJacobs & { hasSearches?(inputs: BuscarAnunciosIn[]): Promise<boolean[]> };
   colonias: Colonia[];
   /** Facebook Marketplace como quinta fuente. */
   facebook?: boolean;
@@ -217,21 +217,22 @@ export function jacobsAgents(opts: {
     baths: criteria.baths,
     min_m2: criteria.minM2,
   });
-  const hasSearch = jacobs.hasSearch?.bind(jacobs);
+  const hasSearches = jacobs.hasSearches?.bind(jacobs);
 
   const source: ListingSource = {
     label: `Jacobs (Inmuebles24, Vivanuncios y Pincali, con Lamudi y Trovit de reserva; ${opts.geocoder ? "ubicación por dirección cuando el anuncio la trae, si no" : "ubicación"} aproximada por colonia)`,
     maxColonias: opts.maxColonias ?? MAX_COLONIAS,
     colonias: () => opts.colonias,
-    ...(hasSearch
+    ...(hasSearches
       ? {
           // Guardada si los portales base ya se buscaron con esta ficha (las reservas son aparte).
-          async isCached(colonia: Colonia, criteria: Criteria) {
+          async cachedAmong(colonias: Colonia[], criteria: Criteria) {
             const filtros = filtrosDe(criteria);
-            const hits = await Promise.all(
-              PORTALES_BASE.map((portal) => hasSearch({ colonia: colonia.name, alcaldia: colonia.alcaldia, portal, filtros })),
+            const inputs = colonias.flatMap((c) =>
+              PORTALES_BASE.map((portal) => ({ colonia: c.name, alcaldia: c.alcaldia, portal, filtros })),
             );
-            return hits.every(Boolean);
+            const hits = await hasSearches(inputs);
+            return colonias.map((_, i) => PORTALES_BASE.every((__, j) => hits[i * PORTALES_BASE.length + j]));
           },
         }
       : {}),

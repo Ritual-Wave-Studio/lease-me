@@ -206,4 +206,12 @@ describe("Cartas", () => {
     expect(sent.excludeListingIds.sort()).toEqual(["lg1", "lg2"]);
     expect(readState().mission.id).toBe("m2");
   });
+
+  it("la liga al anuncio original está a la vista, con el nombre del portal", () => {
+    const fromPortal = { ...g2, listing: { ...g2.listing, source: "inmuebles24", url: "https://www.inmuebles24.com/x" } };
+    renderWithStore(<Cartas />, withCards([fromPortal]));
+    const link = screen.getByRole("link", { name: "Ver en Inmuebles24" });
+    expect(link).toHaveAttribute("href", "https://www.inmuebles24.com/x");
+    expect(link).toHaveAttribute("target", "_blank");
+  });
 });

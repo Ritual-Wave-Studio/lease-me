@@ -36,6 +36,8 @@ const RETURN_DEPART_AT = "18:30";
 const DEFAULT_MAX_CANDIDATES = 150;
 /** Si lo guardado da al menos esto, no se buscan colonias nuevas (salvo "buscar otras"). */
 const ENOUGH_FROM_CACHE = 20;
+/** Cuántas colonias de la zona se revisan en el caché. */
+const MAX_CACHE_CHECK = 80;
 /** Pasado este número de eventos ya no se espera entre uno y otro: con 100 cartas sería eterno. */
 const PACED_EVENTS = 150;
 /** Cartas que se entregan por zona: las de mejor match. */
@@ -158,12 +160,20 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
     const ordered = interleave([goldColonias, blueColonias]);
     const limit = source.maxColonias ?? all.length;
     // Primero todo lo guardado de la zona (no cuesta); las colonias nuevas, hasta el tope.
-    const cachedFlags = source.isCached
-      ? await Promise.all(ordered.map((c) => source.isCached!(c, criteria).catch(() => false)))
-      : ordered.map(() => false);
-    const cachedColonias = ordered.filter((_, i) => cachedFlags[i]);
-    const freshColonias = ordered.filter((_, i) => !cachedFlags[i]).slice(0, limit);
-    const colonias = source.isCached ? [...cachedColonias, ...freshColonias] : ordered.slice(0, limit);
+    // Se revisan las primeras de la zona por prioridad, no las cientos que puede tocar una isócrona.
+    const checked = ordered.slice(0, MAX_CACHE_CHECK);
+    let cachedFlags = checked.map(() => false);
+    if (source.cachedAmong) {
+      try {
+        const flags = await source.cachedAmong(checked, criteria);
+        if (flags.length === checked.length) cachedFlags = flags;
+      } catch (error) {
+        deps.log?.(error);
+      }
+    }
+    const cachedColonias = checked.filter((_, i) => cachedFlags[i]);
+    const freshColonias = ordered.filter((c) => !cachedColonias.includes(c)).slice(0, limit);
+    const colonias = source.cachedAmong ? [...cachedColonias, ...freshColonias] : ordered.slice(0, limit);
     await emit({ agent: "orchestrator", type: "mission_started", payload: { colonias: colonias.map((c) => c.name) } });
     if (colonias.length === 0) {
       await status("orchestrator", "done", 0, "Tus zonas no tocan ninguna colonia donde sé buscar. Prueba subir el trayecto máximo o mover un lugar.");
@@ -186,8 +196,8 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
       (await Promise.all(list.map((colonia) => source.search(colonia, criteria)))).map((group) =>
         group.filter((item) => !seen.has(item.listing.id) && seen.add(item.listing.id)),
       );
-    let byColonia = await searchAll(source.isCached ? cachedColonias : colonias);
-    if (source.isCached) {
+    let byColonia = await searchAll(source.cachedAmong ? cachedColonias : colonias);
+    if (source.cachedAmong) {
       const fromCache = byColonia.flat().filter(fits).length;
       // Solo se paga por colonias nuevas si lo guardado no alcanza o si el usuario pidió otras.
       if (criteria.more || fromCache < ENOUGH_FROM_CACHE) byColonia = [...byColonia, ...(await searchAll(freshColonias))];

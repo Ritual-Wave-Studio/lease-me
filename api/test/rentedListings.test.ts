@@ -13,4 +13,14 @@ describe("rentedListings", () => {
     const broken = { get: async () => { throw new Error("caído"); }, set: async () => {} };
     expect((await rentedListings(broken).among(["a"])).size).toBe(0);
   });
+
+  it("usa getMany si el almacén lo tiene (una consulta para muchos)", async () => {
+    let many = 0;
+    const cache = { get: async () => { throw new Error("no debería"); }, set: async () => {}, getMany: async (keys: string[]) => {
+      many += 1;
+      return new Map(keys.filter((k) => k === "rentado|b").map((k) => [k, { value: true, storedAt: 0 }]));
+    } };
+    expect([...(await rentedListings(cache).among(["a", "b"]))]).toEqual(["b"]);
+    expect(many).toBe(1);
+  });
 });

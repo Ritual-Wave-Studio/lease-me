@@ -43,8 +43,8 @@ export interface ListingSource {
   colonias(): Colonia[];
   /** Tope de colonias por misión, cuando cada búsqueda cuesta tiempo o dinero. */
   readonly maxColonias?: number;
-  /** La búsqueda de esta colonia ya está guardada y vigente: repetirla no cuesta. */
-  isCached?(colonia: Colonia, criteria: Criteria): Promise<boolean>;
+  /** Cuáles de estas colonias ya tienen su búsqueda guardada y vigente (repetirla no cuesta). */
+  cachedAmong?(colonias: Colonia[], criteria: Criteria): Promise<boolean[]>;
   /** Los anuncios de renta de una colonia. La ficha sirve para acotar la búsqueda; el filtro final lo hace la misión. */
   search(colonia: Colonia, criteria: Criteria): Promise<SourceListing[]>;
   /** Lector: completa el detalle de los candidatos. Devuelve la misma lista, en el mismo orden. */

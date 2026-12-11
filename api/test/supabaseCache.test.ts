@@ -36,4 +36,18 @@ describe("supabaseCache", () => {
     await expect(cache.get("k")).rejects.toThrow(/500/);
     await expect(cache.set("k", 1, 0)).rejects.toThrow(/500/);
   });
+
+  it("getMany lee muchas llaves en pocas consultas, con comillas para valores raros", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockImplementation(async () =>
+      json([{ key: 'b|x, "y"', value: 2, stored_at: "2026-12-11T00:00:00.000Z" }]),
+    );
+    const cache = supabaseCache({ url: "https://x.supabase.co", key: "sk", fetch: fetchFn });
+    const keys = ["a", 'b|x, "y"', ...Array.from({ length: 60 }, (_, i) => `k${i}`)];
+    const got = await cache.getMany!(keys);
+    expect(fetchFn).toHaveBeenCalledTimes(2); // de 50 en 50
+    expect(got.get('b|x, "y"')).toEqual({ value: 2, storedAt: Date.parse("2026-12-11T00:00:00.000Z") });
+    expect(got.has("a")).toBe(false);
+    const u = new URL(String(fetchFn.mock.calls[0][0]));
+    expect(u.searchParams.get("key")).toContain('"b|x, \\"y\\""');
+  });
 });

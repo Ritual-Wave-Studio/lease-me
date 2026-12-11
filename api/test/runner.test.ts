@@ -380,7 +380,7 @@ describe("runMission", () => {
           label: "con caché",
           maxColonias: 1,
           colonias: () => [A, B, C],
-          isCached: async (c) => cached.includes(c.name),
+          cachedAmong: async (list) => list.map((c) => cached.includes(c.name)),
           search: async (c) => {
             searched.push(c.name);
             return Array.from({ length: perColonia[c.name] ?? 0 }, (_, i) => sample({ id: `${c.name}-${i}`, colonia: c.name }));

@@ -377,24 +377,23 @@ describe("jacobsAgents · ubicación", () => {
     for (const item of items) expect(meters(item.listing, ROMA)).toBeLessThan(400);
   });
 
-  it("isCached: la colonia está guardada si los tres portales base ya se buscaron con esa ficha", async () => {
+  it("cachedAmong: una colonia está guardada si los tres portales base ya se buscaron con esa ficha", async () => {
     const asked: string[] = [];
     const base = fake({ byPortal: {} }).jacobs;
     const jacobs = {
       ...base,
-      hasSearch: async (i: { portal: string; colonia: string; filtros: { max_price: number } }) => {
-        asked.push(`${i.portal}|${i.colonia}|${i.filtros.max_price}`);
-        return i.colonia === "Roma Norte";
+      hasSearches: async (inputs: { portal: string; colonia: string; filtros: { max_price: number } }[]) => {
+        asked.push(...inputs.map((i) => `${i.portal}|${i.colonia}|${i.filtros.max_price}`));
+        return inputs.map((i) => i.colonia === "Roma Norte");
       },
     };
     const { source } = jacobsAgents({ jacobs, colonias: [ROMA] });
-    expect(await source.isCached!(ROMA, criteria)).toBe(true);
-    expect(asked).toEqual(["inmuebles24", "vivanuncios", "pincali"].map((p) => `${p}|Roma Norte|${Math.round(criteria.maxPrice * 1.5)}`));
-    expect(await source.isCached!({ ...ROMA, name: "Otra" }, criteria)).toBe(false);
+    expect(await source.cachedAmong!([ROMA, { ...ROMA, name: "Otra" }], criteria)).toEqual([true, false]);
+    expect(asked.slice(0, 3)).toEqual(["inmuebles24", "vivanuncios", "pincali"].map((p) => `${p}|Roma Norte|${Math.round(criteria.maxPrice * 1.5)}`));
   });
 
-  it("sin caché delante del investigador, no hay isCached", () => {
+  it("sin caché delante del investigador, no hay cachedAmong", () => {
     const { source } = jacobsAgents({ jacobs: fake({ byPortal: {} }).jacobs, colonias: [ROMA] });
-    expect(source.isCached).toBeUndefined();
+    expect(source.cachedAmong).toBeUndefined();
   });
 });

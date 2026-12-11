@@ -138,6 +138,7 @@ export const en: Record<TextKey, string> = {
   detail_done: "Full listing read",
   rented: "Already rented",
   search_more: "Find others",
+  see_on: "See on {portal}",
   like: "Like",
   dismiss: "Dismiss",
   duel: "Duel",

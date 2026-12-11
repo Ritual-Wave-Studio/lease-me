@@ -136,6 +136,7 @@ export const es = {
   detail_done: "Anuncio completo leído",
   rented: "Ya se rentó",
   search_more: "Buscar otras",
+  see_on: "Ver en {portal}",
   like: "Me gusta",
   dismiss: "Descartar",
   duel: "Duelo",

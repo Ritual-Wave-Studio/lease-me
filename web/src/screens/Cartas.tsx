@@ -8,6 +8,15 @@ import type { MissionClient } from "../data/missionClient";
 import { useStore } from "../state/store";
 
 type MapMode = "walk" | "commutes";
+
+const PORTALS: Record<string, string> = {
+  inmuebles24: "Inmuebles24",
+  vivanuncios: "Vivanuncios",
+  pincali: "Pincali",
+  lamudi: "Lamudi",
+  trovit: "Trovit",
+  facebook: "Facebook Marketplace",
+};
 type ZoneFilter = "all" | "gold" | "blue";
 
 /** Orden de la mano: doradas antes que azules y, dentro de cada zona, mayor match primero. */
@@ -153,6 +162,11 @@ export function Cartas({ client }: { client?: Partial<Pick<MissionClient, "getCa
           <>
             <CardView card={selected} allCards={mission.cards} anchors={anchors} lang={lang} />
             <div className="row actions">
+              <a className="btn" href={selected.listing.url} target="_blank" rel="noopener noreferrer">
+                {PORTALS[selected.listing.source]
+                  ? t(lang, "see_on", { portal: PORTALS[selected.listing.source] })
+                  : t(lang, "see_original")}
+              </a>
               {client?.getCardDetail && (
                 <button
                   type="button"

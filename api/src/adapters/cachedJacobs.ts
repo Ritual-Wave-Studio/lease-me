@@ -7,12 +7,22 @@ import type { ClienteJacobs } from "../../agents/src/jacobs.ts";
 export interface JsonCache {
   get(key: string): Promise<{ value: unknown; storedAt: number } | null>;
   set(key: string, value: unknown, storedAt: number): Promise<void>;
+  /** Varias llaves de una vez. Solo devuelve las que existen. */
+  getMany?(keys: string[]): Promise<Map<string, { value: unknown; storedAt: number }>>;
+}
+
+/** Lee varias llaves con getMany si el almacén lo tiene; si no, una por una. */
+export async function readMany(cache: JsonCache, keys: string[]): Promise<Map<string, { value: unknown; storedAt: number }>> {
+  if (cache.getMany) return cache.getMany(keys);
+  const hits = await Promise.all(keys.map((k) => cache.get(k)));
+  return new Map(keys.flatMap((k, i) => (hits[i] ? [[k, hits[i]!] as const] : [])));
 }
 
 export function memoryCache(): JsonCache {
   const map = new Map<string, { value: unknown; storedAt: number }>();
   return {
     get: async (key) => map.get(key) ?? null,
+    getMany: async (keys) => new Map(keys.flatMap((k) => (map.has(k) ? [[k, map.get(k)!] as const] : []))),
     set: async (key, value, storedAt) => {
       map.set(key, { value, storedAt });
     },
@@ -26,7 +36,11 @@ const bucket = (price: number) => Math.ceil(price / PRICE_STEP) * PRICE_STEP;
 const plain = (text: string) =>
   text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
-export type CachedJacobs = ClienteJacobs & { hasSearch(input: BuscarAnunciosIn): Promise<boolean> };
+export type CachedJacobs = ClienteJacobs & {
+  hasSearch(input: BuscarAnunciosIn): Promise<boolean>;
+  /** Lo mismo para muchas búsquedas, en pocas consultas al almacén. */
+  hasSearches(inputs: BuscarAnunciosIn[]): Promise<boolean[]>;
+}
 
 export function cachedJacobs(
   jacobs: ClienteJacobs,
@@ -78,6 +92,17 @@ export function cachedJacobs(
     /** La búsqueda ya está guardada y vigente: repetirla no cuesta. */
     async hasSearch(input: BuscarAnunciosIn) {
       return (await read(searchKey(input).key)) !== null;
+    },
+
+    async hasSearches(inputs: BuscarAnunciosIn[]) {
+      const keys = inputs.map((i) => searchKey(i).key);
+      try {
+        const hits = await readMany(opts.cache, keys);
+        return keys.map((k) => fresh(hits.get(k) ?? null, opts.ttlMs));
+      } catch (error) {
+        opts.log?.(error);
+        return keys.map(() => false);
+      }
     },
 
     async buscarAnuncios(input: BuscarAnunciosIn) {

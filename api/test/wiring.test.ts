@@ -67,6 +67,9 @@ describe("listingAgents", () => {
     expect(listingAgents(base).source.label).toMatch(/caché de 7 días/);
     expect(listingAgents({ ...base, LISTINGS_CACHE_DAYS: "1" }).source.label).toMatch(/caché de 1 día\b/);
     expect(listingAgents({ ...base, LISTINGS_CACHE_DAYS: "0" }).source.label).not.toMatch(/caché/);
+    // Con caché la misión sabe qué colonias ya están guardadas; sin él, no.
+    expect(listingAgents(base).source.cachedAmong).toBeDefined();
+    expect(listingAgents({ ...base, LISTINGS_CACHE_DAYS: "0" }).source.cachedAmong).toBeUndefined();
   });
 });
 
