@@ -1,5 +1,6 @@
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useRef } from "react";
 import type { Zones } from "@leaseme/shared";
 
@@ -23,7 +24,17 @@ export interface MapViewProps {
   onPinClick?: (id: string) => void;
 }
 
-const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
+maplibregl.setWorkerUrl(workerUrl);
+
+/** Fondo liso, para demos sin red: VITE_MAP_STYLE=blank. */
+const BLANK_STYLE: maplibregl.StyleSpecification = {
+  version: 8,
+  sources: {},
+  layers: [{ id: "bg", type: "background", paint: { "background-color": "#EFEDE6" } }],
+};
+const configured = import.meta.env.VITE_MAP_STYLE as string | undefined;
+const STYLE: string | maplibregl.StyleSpecification =
+  configured === "blank" ? BLANK_STYLE : (configured ?? "https://tiles.openfreemap.org/styles/positron");
 const CDMX: [number, number] = [-99.1332, 19.4326];
 const GOLD = "#F5B83D";
 const BLUE = "#3D7BF5";
@@ -82,13 +93,19 @@ export function MapView(props: MapViewProps) {
   const { pins, zones, showBlue = true, rings, routes } = props;
 
   useEffect(() => {
-    const map = new maplibregl.Map({
-      container: container.current!,
-      style: STYLE_URL,
-      center: CDMX,
-      zoom: 11,
-      attributionControl: { compact: true },
-    });
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
+        container: container.current!,
+        style: STYLE,
+        center: CDMX,
+        zoom: 11,
+        attributionControl: { compact: true },
+      });
+    } catch {
+      // Sin WebGL no hay mapa, pero el panel lateral sigue funcionando.
+      return;
+    }
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
     map.on("load", () => {
       addLayers(map);

@@ -189,7 +189,7 @@ button:disabled {
   min-height: 0;
 }
 
-.map {
+.map-wrap > .map {
   position: absolute;
   inset: 0;
 }
