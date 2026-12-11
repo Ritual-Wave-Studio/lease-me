@@ -230,4 +230,14 @@ describe("Cartas", () => {
     renderWithStore(<Cartas />, withCards([g1, g2], { mission: { ...initialState.mission, id: "m1", status: "done", cards: [g1, g2], events } }));
     expect(screen.getByText(/32 de 80 colonias de tu zona exploradas/)).toBeInTheDocument();
   });
+  it("dentro de Deska muestra el pedido para pasar las cartas a Mis depas", () => {
+    renderWithStore(<Cartas deska={{ apiUrl: "https://api.example.com" }} />, withCards([g1, g2]));
+    const box = screen.getByRole("textbox", { name: "Pásalas a Mis depas" });
+    expect((box as HTMLTextAreaElement).value).toContain("--api https://api.example.com --mission m1 --top 5");
+  });
+
+  it("fuera de Deska no muestra el pedido", () => {
+    renderWithStore(<Cartas />, withCards([g1, g2]));
+    expect(screen.queryByRole("textbox", { name: "Pásalas a Mis depas" })).toBeNull();
+  });
 });
