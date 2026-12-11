@@ -65,7 +65,7 @@ describe("CardView", () => {
     expect(within(panel).getByRole("group", { name: "Trayecto más largo" })).toHaveTextContent("29 min");
     expect(within(panel).getByRole("group", { name: "Trayecto más largo" })).toHaveTextContent("Casa de Dani");
     expect(within(panel).getByRole("group", { name: "Para entrar" })).toHaveTextContent("$36,000");
-    expect(within(panel).getByRole("group", { name: "Vida cerca" })).toHaveTextContent("2 de 6");
+    expect(within(panel).getByRole("group", { name: "Vida cerca" })).toHaveTextContent("2 de 10");
   });
 
   it("Trayectos con un ancla que la app no conoce le pone un nombre genérico, no su id", () => {

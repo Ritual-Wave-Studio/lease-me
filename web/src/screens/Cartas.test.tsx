@@ -105,7 +105,7 @@ describe("Cartas", () => {
     renderWithStore(<Cartas />, withCards([g2, b1]));
     expect(JSON.parse(screen.getByTestId("map").dataset.rings!)).toEqual({ lat: 19.38, lng: -99.17, minutes: [5, 10] });
     expect(pins().filter((p) => p.kind === "poi").map((p) => p.label)).toEqual(["Parque Hundido", "Café"]);
-    for (const name of ["Compras", "Transporte", "Parques", "Salud", "Mascotas", "Comida"])
+    for (const name of ["Compras", "Centros comerciales", "Transporte", "Parques", "Farmacias", "Hospitales", "Escuelas", "Gimnasios", "Mascotas", "Comida"])
       expect(screen.getByRole("checkbox", { name })).toBeChecked();
     fireEvent.click(screen.getByRole("checkbox", { name: "Parques" }));
     expect(pins().filter((p) => p.kind === "poi").map((p) => p.label)).toEqual(["Café"]);

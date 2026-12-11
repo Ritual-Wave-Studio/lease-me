@@ -1,12 +1,11 @@
 import { useState } from "react";
-import type { Card, PoiCategory } from "@leaseme/shared";
+import { POI_CATEGORIES, type Card, type PoiCategory } from "@leaseme/shared";
 import { CardView } from "../components/CardView";
 import { HandList } from "../components/HandList";
 import { MapView, type MapPin } from "../components/MapView";
 import { t } from "../i18n";
 import { useStore } from "../state/store";
 
-const CATEGORIES: PoiCategory[] = ["shop", "transit", "park", "health", "pet", "food"];
 type MapMode = "walk" | "commutes";
 
 /** Orden de la mano: doradas antes que azules y, dentro de cada zona, mayor match primero. */
@@ -181,7 +180,7 @@ export function Cartas() {
           </div>
           {mapMode === "walk" && (
             <div className="row filters">
-              {CATEGORIES.map((category) => (
+              {POI_CATEGORIES.map((category) => (
                 <label key={category} className="check">
                   <input
                     type="checkbox"
