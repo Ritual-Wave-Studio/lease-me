@@ -13,6 +13,7 @@ import { coloniasCdmx } from "./adapters/coloniasCdmx";
 import { jacobsAgents } from "./adapters/jacobsAgents";
 import { nominatimGeocoder } from "./adapters/nominatimGeocoder";
 import { supabaseAuth } from "./adapters/supabaseAuth";
+import { supabaseCache } from "./adapters/supabaseCache";
 import { gastoDiario } from "./mcp/servicio";
 import { cardDetails, type CardDetails } from "./mission/detail";
 import type { ListingSource, PoiProvider, SafetyProvider, RouteProvider, Verifier, ZoneProvider } from "./ports";
@@ -39,8 +40,11 @@ export function listingAgents(env: Env): {
   // Una búsqueda de colonia y portal se paga una vez y se reutiliza mientras siga vigente (3 días por omisión).
   const days = env.LISTINGS_CACHE_DAYS === undefined ? 3 : Number(env.LISTINGS_CACHE_DAYS);
   const cached = days > 0;
+  // Con la llave de servidor de Supabase, el caché sobrevive a los despliegues.
+  const persisted =
+    env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY ? supabaseCache({ url: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_KEY }) : undefined;
   const jacobs = cached
-    ? cachedJacobs(client, { cache: memoryCache(), ttlMs: days * 86_400_000, log: (m) => console.warn(m) })
+    ? cachedJacobs(client, { cache: persisted ?? memoryCache(), ttlMs: days * 86_400_000, log: (m) => console.warn(m) })
     : client;
   const agents = jacobsAgents({
     jacobs,
@@ -54,7 +58,7 @@ export function listingAgents(env: Env): {
   });
   // Leer portales en vivo tarda (Lamudi llega a 40 s por consulta) y una misión revisa hasta 60 anuncios.
   const source = cached
-    ? { ...agents.source, label: `${agents.source.label}; caché de ${days} ${days === 1 ? "día" : "días"}` }
+    ? { ...agents.source, label: `${agents.source.label}; caché de ${days} ${days === 1 ? "día" : "días"} ${persisted ? "en Supabase" : "en memoria"}` }
     : agents.source;
   // La página de cada anuncio (lo caro) se lee al abrir la carta, salvo DETAILS=mission.
   const detailsOnDemand = env.DETAILS !== "mission";

@@ -20,6 +20,13 @@ describe("listingAgents", () => {
     for (const c of listingAgents({}).source.colonias()) expect(names).toContain(c.name);
   });
 
+  it("con SUPABASE_URL y SUPABASE_SERVICE_KEY el caché vive en Supabase; si no, en memoria", () => {
+    const base = { JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t" };
+    expect(listingAgents(base).source.label).toMatch(/en memoria/);
+    const persisted = listingAgents({ ...base, SUPABASE_URL: "https://x.supabase.co", SUPABASE_SERVICE_KEY: "sk" });
+    expect(persisted.source.label).toMatch(/caché de 3 días en Supabase/);
+  });
+
   it("con Jacobs lee la página de cada anuncio al abrir la carta, salvo DETAILS=mission", () => {
     const base = { JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t" };
     const w = listingAgents(base);
