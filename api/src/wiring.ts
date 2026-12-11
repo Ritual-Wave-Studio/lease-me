@@ -1,7 +1,9 @@
 import { crearClienteJacobs } from "../agents/src/jacobs.ts";
+import type { GastoDiario } from "../mcp/src/servicio.ts";
 import { catalogSource } from "./adapters/catalogSource";
 import { jacobsAgents } from "./adapters/jacobsAgents";
 import { nominatimGeocoder } from "./adapters/nominatimGeocoder";
+import { gastoDiario } from "./mcp/servicio";
 import type { ListingSource, Verifier } from "./ports";
 
 type Env = Record<string, string | undefined>;
@@ -25,4 +27,12 @@ export function listingAgents(env: Env): { source: ListingSource; verifier?: Ver
   });
   // Leer portales en vivo tarda: Lamudi llega a 40 s por consulta.
   return { ...agents, timeoutMs: timeout > 0 ? timeout : 300_000 };
+}
+
+/** Conector MCP: solo con LEASEME_MCP_TOKENS (separados por coma). Tope diario en LEASEME_TOPE_DIARIO_USD, 25 por omisión. */
+export function mcpConfig(env: Env): { tokens: string[]; gasto: GastoDiario } | undefined {
+  const tokens = (env.LEASEME_MCP_TOKENS ?? "").split(",").map((t) => t.trim()).filter(Boolean);
+  if (tokens.length === 0) return undefined;
+  const tope = Number(env.LEASEME_TOPE_DIARIO_USD);
+  return { tokens, gasto: gastoDiario({ topeUsd: tope > 0 ? tope : 25 }) };
 }

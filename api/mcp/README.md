@@ -37,16 +37,9 @@ claude mcp add --transport http leaseme https://<api-de-leaseme>/mcp --header "A
 
 ## Montarlo en la API
 
-```ts
-import { crearServidorMcp } from "../mcp/src/servidor.ts";
-import { montarMcp } from "../mcp/src/montar.ts";
+Ya está montado: `api/src/http/app.ts` lo monta cuando la API tiene `LEASEME_MCP_TOKENS`. `ServicioMision` y `GastoDiario` los implementa `api/src/mcp/servicio.ts` sobre el mismo almacén y el mismo lanzador de misiones que usa la app, así una misión lanzada desde el conector se ve igual en `/missions/{id}`. El tope diario se lleva en memoria (`LEASEME_TOPE_DIARIO_USD`, 25 por omisión) y se reinicia con el día de CDMX o al reiniciar la API.
 
-const servidor = crearServidorMcp(servicioMision, gastoDiario); // implementaciones de src/servicio.ts
-montarMcp(app, servidor, { tokens: (process.env.LEASEME_MCP_TOKENS ?? "").split(",").filter(Boolean) });
-```
-
-`ServicioMision` y `GastoDiario` (en `src/servicio.ts`) son lo único que el conector necesita de la API; no depende de Fastify.
-Fuera de Fastify sirve `manejarHttp(servidor, tokens)`, que recibe un `Request` y devuelve un `Response` estándar.
+El conector no depende de Fastify. Fuera de Fastify sirve `manejarHttp(servidor, tokens)`, que recibe un `Request` y devuelve un `Response` estándar.
 
 ## Pruebas
 
