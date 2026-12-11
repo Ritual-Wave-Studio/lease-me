@@ -193,4 +193,5 @@ export const en: Record<TextKey, string> = {
   aval_no: "required",
   m2_value: "{n} m²",
   count_value: "{n}",
+  zones_needed: "There is no zone to search yet. Go back to Places to compute or adjust it.",
 };

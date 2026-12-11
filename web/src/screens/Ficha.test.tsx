@@ -78,6 +78,20 @@ describe("Ficha", () => {
     expect(screen.getByRole("button", { name: "Lanzar misión" })).toBeEnabled();
   });
 
+  it.each([
+    ["todavía no hay zonas", null],
+    ["ninguna zona llega a todo", { gold: null, blue: null, approximateAnchorIds: [] }],
+  ])("si %s no deja lanzar y dice por qué", (_name, zones) => {
+    renderWithStore(<Ficha client={fakeClient()} />, { ...base, zones });
+    expect(screen.getByRole("button", { name: "Lanzar misión" })).toBeDisabled();
+    expect(screen.getByText(/Vuelve a Lugares/)).toBeInTheDocument();
+  });
+
+  it("con solo zona azul sí deja lanzar", () => {
+    renderWithStore(<Ficha client={fakeClient()} />, { ...base, zones: { ...zonesBoth, gold: null } });
+    expect(screen.getByRole("button", { name: "Lanzar misión" })).toBeEnabled();
+  });
+
   it("mientras arranca no se puede lanzar dos veces", async () => {
     const client = fakeClient({ startMission: vi.fn().mockReturnValue(new Promise(() => {})) });
     renderWithStore(<Ficha client={client} />, base);

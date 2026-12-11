@@ -13,6 +13,7 @@ export function Ficha({ client }: { client: MissionClient }) {
   const { anchors, criteria, zones, lang } = state;
   const [launching, setLaunching] = useState(false);
   const [failed, setFailed] = useState(false);
+  const hasZone = zones !== null && (zones.gold !== null || zones.blue !== null);
 
   const number = (key: "maxPrice" | "beds" | "baths" | "minM2", label: TextKey, step = 1) => (
     <label>
@@ -78,6 +79,7 @@ export function Ficha({ client }: { client: MissionClient }) {
             ))}
           </div>
         </div>
+        {!hasZone && <p className="notice notice--warn">{t(lang, "zones_needed")}</p>}
         {failed && (
           <p className="notice notice--error" role="alert">
             {t(lang, "launch_error")}
@@ -90,7 +92,7 @@ export function Ficha({ client }: { client: MissionClient }) {
           <button
             type="button"
             className="btn btn--primary grow"
-            disabled={criteria.maxPrice <= 0 || anchors.length === 0 || launching}
+            disabled={criteria.maxPrice <= 0 || anchors.length === 0 || !hasZone || launching}
             aria-busy={launching}
             onClick={launch}
           >

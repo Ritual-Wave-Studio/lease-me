@@ -191,6 +191,7 @@ export const es = {
   aval_no: "sí pide",
   m2_value: "{n} m²",
   count_value: "{n}",
+  zones_needed: "Todavía no hay una zona donde buscar. Vuelve a Lugares para calcularla o ajustarla.",
 } as const;
 
 export type TextKey = keyof typeof es;
