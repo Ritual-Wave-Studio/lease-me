@@ -65,6 +65,27 @@ describe("mapboxRoutes", () => {
     expect((await none.route({ from: home, to: work, mode: "car", departAt: "18:00" })).minutes).toBe(99);
   });
 
+  it("si falla solo el tiempo sin tráfico, conserva el tiempo con tráfico medido", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (url) =>
+      String(url).includes("driving-traffic") ? json({ code: "Ok", routes: [{ duration: 40 * 60 }] }) : json({}, 500),
+    );
+    const r = mapboxRoutes({ token: "t", fetch: fetchMock, now, fallback: fallbackRoutes });
+    const out = await r.route({ from: home, to: work, mode: "car", departAt: "18:30" });
+    expect(out.minutes).toBe(40);
+    expect(out.freeFlowMinutes).toBe(40); // la estimación (50) no puede pasar del tiempo con tráfico
+  });
+
+  it("la semana siguiente vuelve a medir: la fecha es parte de la consulta", async () => {
+    let t = now();
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(json({ code: "Ok", routes: [{ duration: 600 }] }));
+    const r = mapboxRoutes({ token: "t", fetch: fetchMock, now: () => t, fallback: fallbackRoutes });
+    await r.route({ from: home, to: work, mode: "car", departAt: "18:00" });
+    const calls = fetchMock.mock.calls.length;
+    t += 7 * 86_400_000;
+    await r.route({ from: home, to: work, mode: "car", departAt: "18:00" });
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(calls);
+  });
+
   it("recuerda la misma consulta para no pagarla dos veces", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(json({ code: "Ok", routes: [{ duration: 600 }] }));
     const r = mapboxRoutes({ token: "t", fetch: fetchMock, now, fallback: fallbackRoutes });

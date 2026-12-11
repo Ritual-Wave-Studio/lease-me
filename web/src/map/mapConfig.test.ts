@@ -24,6 +24,18 @@ describe("mapConfig", () => {
   });
 
   it("un token secreto (sk.) nunca va al navegador", () => {
-    expect(mapConfig({ VITE_MAPBOX_TOKEN: "sk.secreto" }).provider).toBe("maplibre");
+    const c = mapConfig({ VITE_MAPBOX_TOKEN: "sk.secreto" });
+    expect(c.provider).toBe("maplibre");
+    expect(JSON.stringify(c)).not.toContain("sk.secreto");
+  });
+
+  it("un VITE_MAP_STYLE vacío cuenta como no puesto", () => {
+    expect(mapConfig({ VITE_MAP_STYLE: "" }).style).toBe("https://tiles.openfreemap.org/styles/positron");
+    expect(mapConfig({ VITE_MAP_STYLE: "", VITE_MAPBOX_TOKEN: "pk.x" }).style).toBe("mapbox://styles/mapbox/light-v11");
+  });
+
+  it("con token, un estilo que no es de Mapbox se ignora y se usa el claro de Mapbox", () => {
+    expect(mapConfig({ VITE_MAPBOX_TOKEN: "pk.x", VITE_MAP_STYLE: "https://tiles.openfreemap.org/styles/positron" }).style)
+      .toBe("mapbox://styles/mapbox/light-v11");
   });
 });

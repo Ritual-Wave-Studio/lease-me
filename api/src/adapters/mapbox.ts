@@ -44,9 +44,10 @@ export function mapboxRoutes(opts: Opts & { fallback: RouteProvider }): RoutePro
     const path = `${q.from.lng},${q.from.lat};${q.to.lng},${q.to.lat}`;
     const url = new URL(`${BASE}/directions/v5/mapbox/${profile}/${path}`);
     url.searchParams.set("overview", "false");
-    if (departAt) url.searchParams.set("depart_at", `${nextWeekday(now(), TUESDAY)}T${departAt}`);
+    const when = departAt ? `${nextWeekday(now(), TUESDAY)}T${departAt}` : "";
+    if (when) url.searchParams.set("depart_at", when);
     url.searchParams.set("access_token", opts.token);
-    const key = `${profile}|${path}|${departAt ?? ""}`;
+    const key = `${profile}|${path}|${when}`; // con fecha: la semana siguiente se vuelve a medir
     let hit = cache.get(key);
     if (!hit) {
       hit = (async () => {
@@ -59,6 +60,7 @@ export function mapboxRoutes(opts: Opts & { fallback: RouteProvider }): RoutePro
       })();
       hit.catch(() => cache.delete(key)); // un fallo no se recuerda
       cache.set(key, hit);
+      if (cache.size > 5000) cache.delete(cache.keys().next().value!);
     }
     return hit;
   };
@@ -80,7 +82,11 @@ export function mapboxRoutes(opts: Opts & { fallback: RouteProvider }): RoutePro
           depart = hhmm(arrive - traffic);
           if (Math.abs(traffic - 30) > 5) traffic = await minutes(profile, q, depart);
         }
-        const free = await minutes("driving", q);
+        // Si falla solo el tiempo sin tráfico, se estima, sin pasar del medido con tráfico.
+        const free = await minutes("driving", q).catch(async () => {
+          const est = await opts.fallback.route(q);
+          return est.freeFlowMinutes ?? est.minutes;
+        });
         const freeFlowMinutes = Math.max(1, Math.round(Math.min(free, traffic)));
         return { minutes: Math.max(freeFlowMinutes, Math.round(traffic)), freeFlowMinutes };
       } catch {
