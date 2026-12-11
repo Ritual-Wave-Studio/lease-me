@@ -39,7 +39,7 @@ describe("buildCard", () => {
     expect(card.zone).toBe("blue");
     expect(card.zoneShifted).toBe(true);
     expect(card.matchParts.commute).toBeCloseTo(commuteScore(36, 30, 45), 4);
-    expect(card.matchParts.nearby).toBeCloseTo(2 / 6, 4);
+    expect(card.matchParts.nearby).toBeCloseTo(2 / 10, 4);
     expect(card.matchParts.nice).toBe(0.5); // estacionamiento sí, terraza no dice
     expect(card.match).toBe(matchScore(card.matchParts));
     expect(card.median).toEqual({ amount: 17000, scope: "colonia" });

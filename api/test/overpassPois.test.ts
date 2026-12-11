@@ -13,6 +13,10 @@ const elements = [
   { type: "node", ...north(350), tags: { amenity: "veterinary", name: "Veterinaria Seis" } },
   { type: "node", ...north(200), tags: { amenity: "restaurant" } }, // sin nombre
   { type: "node", ...north(5000), tags: { amenity: "hospital", name: "Hospital Lejos" } },
+  { type: "node", ...north(450), tags: { amenity: "clinic", name: "Clínica Siete" } },
+  { type: "way", center: north(550), tags: { amenity: "school", name: "Escuela Ocho" } },
+  { type: "node", ...north(650), tags: { leisure: "fitness_centre", name: "Gimnasio Nueve" } },
+  { type: "way", center: north(750), tags: { shop: "mall", name: "Plaza Diez" } },
   { type: "node", ...north(100), tags: { amenity: "cafe", name: "Café A" } },
   { type: "node", ...north(150), tags: { amenity: "cafe", name: "Café B" } },
   { type: "node", ...north(160), tags: { amenity: "restaurant", name: "Fonda C" } },
@@ -25,12 +29,16 @@ describe("overpassPois", () => {
   it("clasifica por categoría, calcula minutos a pie y ordena por cercanía", async () => {
     const [pois] = await overpassPois({ fetch: okFetch() }).near([home]);
     const byName = Object.fromEntries(pois.map((p) => [p.name, p]));
-    expect(byName["Farmacia Uno"]).toMatchObject({ category: "health", walkMin: 4 });
+    expect(byName["Farmacia Uno"]).toMatchObject({ category: "pharmacy", walkMin: 4 });
     expect(byName["Súper Dos"].category).toBe("shop");
     expect(byName["Parque Tres"]).toMatchObject({ category: "park", walkMin: 9 });
     expect(byName["Metro Cinco"].category).toBe("transit");
     expect(byName["Veterinaria Seis"].category).toBe("pet");
     expect(byName["Café A"].category).toBe("food");
+    expect(byName["Clínica Siete"].category).toBe("hospital");
+    expect(byName["Escuela Ocho"].category).toBe("school");
+    expect(byName["Gimnasio Nueve"].category).toBe("gym");
+    expect(byName["Plaza Diez"].category).toBe("mall");
   });
 
   it("deja fuera lo que no tiene nombre o queda lejos, y a lo más 3 por categoría", async () => {

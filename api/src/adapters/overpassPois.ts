@@ -8,13 +8,17 @@ const TIMEOUT_MS = 25_000;
 
 // Etiquetas de OpenStreetMap que cuentan para cada categoría.
 const RULES: { key: string; values: string[]; category: PoiCategory }[] = [
-  { key: "shop", values: ["supermarket", "convenience", "mall", "greengrocer"], category: "shop" },
+  { key: "shop", values: ["supermarket", "convenience", "greengrocer"], category: "shop" },
+  { key: "shop", values: ["mall", "department_store"], category: "mall" },
   { key: "amenity", values: ["marketplace"], category: "shop" },
   { key: "railway", values: ["station", "subway_entrance"], category: "transit" },
   { key: "public_transport", values: ["station"], category: "transit" },
   { key: "amenity", values: ["bus_station"], category: "transit" },
   { key: "leisure", values: ["park"], category: "park" },
-  { key: "amenity", values: ["pharmacy", "hospital", "clinic", "doctors"], category: "health" },
+  { key: "amenity", values: ["pharmacy"], category: "pharmacy" },
+  { key: "amenity", values: ["hospital", "clinic", "doctors"], category: "hospital" },
+  { key: "amenity", values: ["school", "kindergarten", "college", "university"], category: "school" },
+  { key: "leisure", values: ["fitness_centre", "sports_centre"], category: "gym" },
   { key: "amenity", values: ["veterinary"], category: "pet" },
   { key: "shop", values: ["pet"], category: "pet" },
   { key: "leisure", values: ["dog_park"], category: "pet" },

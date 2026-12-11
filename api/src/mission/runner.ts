@@ -201,7 +201,7 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
     // Vecindario: si el servicio no responde, la misión sigue y lo declara.
     await status("neighborhood", "working", 0, `Buscando qué hay a pie de cada depa. Fuente: ${deps.pois.label}.`);
     let places: Poi[][] = inZone.map(() => []);
-    let placesNote = "Ubiqué súper, transporte, parques, salud, mascotas y comida.";
+    let placesNote = "Ubiqué súper, plazas, transporte, parques, farmacias, hospitales, escuelas, gimnasios, mascotas y comida.";
     try {
       const found = await deps.pois.near(inZone.map(({ item }) => ({ lat: item.listing.lat, lng: item.listing.lng })));
       if (found.length === inZone.length) places = found;
