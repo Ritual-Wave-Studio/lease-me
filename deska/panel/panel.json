@@ -5,6 +5,7 @@
   "version": "0.1.0",
   "description": "Tablero de departamentos candidatos de Leaseme: los agentes agregan cartas y tú marcas, descartas y agendas visitas.",
   "author": "Leaseme",
+  "icon": "icon.svg",
   "permissions": [
     "agent",
     "clipboard-write"
