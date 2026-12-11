@@ -196,6 +196,29 @@ describe("jacobsAgents · lector", () => {
   });
 });
 
+describe("jacobsAgents · lector en tandas", () => {
+  it("no lee más de 6 páginas a la vez aunque haya muchos candidatos", async () => {
+    const lista = Array.from({ length: 15 }, () => anuncio({ petsAllowed: null, evidence: [] }));
+    const f = fake({ byPortal: { inmuebles24: lista } });
+    let enCurso = 0;
+    let maximo = 0;
+    const leer = f.jacobs.leerAnuncio;
+    f.jacobs.leerAnuncio = async (i) => {
+      enCurso += 1;
+      maximo = Math.max(maximo, enCurso);
+      await new Promise((r) => setTimeout(r, 5));
+      enCurso -= 1;
+      return leer(i);
+    };
+    const { source } = jacobsAgents({ jacobs: f.jacobs, colonias: [ROMA] });
+    const found = await source.search(ROMA, criteria);
+    const out = await source.enrich!(found);
+    expect(out).toHaveLength(15);
+    expect(f.reads).toHaveLength(15);
+    expect(maximo).toBeLessThanOrEqual(6);
+  });
+});
+
 describe("jacobsAgents · verificador", () => {
   it("marca el duplicado entre portales y se queda con el portal de mayor prioridad", async () => {
     const texto = "Hermoso departamento con balcón, cocina integral y mucha luz natural";

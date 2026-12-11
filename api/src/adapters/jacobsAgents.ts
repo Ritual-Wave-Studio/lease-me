@@ -58,6 +58,23 @@ function withDetail(a: JacobsAnuncio, detail: JacobsAnuncio): JacobsAnuncio {
   return merged as JacobsAnuncio;
 }
 
+/** Páginas de anuncio que se leen a la vez: con 60 candidatos no se le pide todo junto al investigador. */
+const READ_CONCURRENCY = 6;
+
+/** Como Promise.all, pero con a lo más `limit` tareas en curso. */
+async function inBatches<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
 const idOf = (a: JacobsAnuncio) => `${a.source}:${a.sourceId}`;
 const noop = () => {};
 
@@ -244,17 +261,15 @@ export function jacobsAgents(opts: {
     },
 
     async enrich(items: SourceListing[]) {
-      const detailed = await Promise.all(
-        items.map(async (item) => {
-          const original = originals.get(item.listing.id);
-          if (!original || original.detailed) return original;
-          const { anuncio } = await completar(original.anuncio, { jacobs, emitir: noop });
-          const next: Original = { ...original, anuncio, detailed: true };
-          if (!toSourceListing(next)) return original;
-          originals.set(item.listing.id, next);
-          return next;
-        }),
-      );
+      const detailed = await inBatches(items, READ_CONCURRENCY, async (item) => {
+        const original = originals.get(item.listing.id);
+        if (!original || original.detailed) return original;
+        const { anuncio } = await completar(original.anuncio, { jacobs, emitir: noop });
+        const next: Original = { ...original, anuncio, detailed: true };
+        if (!toSourceListing(next)) return original;
+        originals.set(item.listing.id, next);
+        return next;
+      });
       // La dirección se ubica una por una: los servicios públicos piden ir despacio.
       const out: SourceListing[] = [];
       for (const [i, original] of detailed.entries()) {

@@ -57,10 +57,10 @@ Variables de entorno de la API:
 | `MISSION_STEP_MS` | Pausa entre eventos de la misión, para poder seguirla en pantalla. Por omisión 250. |
 | `POIS` | Con `none` no consulta lugares cercanos. |
 | `SAFETY` | Con `none` las cartas salen sin seguridad. |
-| `JACOBS_MCP_URL`, `JACOBS_MCP_TOKEN` | Con las dos, los anuncios salen del investigador y no del catálogo de muestra. Se buscan hasta 6 colonias por misión. |
+| `JACOBS_MCP_URL`, `JACOBS_MCP_TOKEN` | Con las dos, los anuncios salen del investigador y no del catálogo de muestra. Se buscan hasta 10 colonias por misión, mitad en la zona dorada y mitad en la azul, de las colonias pobladas de toda la CDMX (las de más rentas primero). Se descartan los anuncios que dicen ser de otro estado. |
 | `GEOCODER` | Con `none` no ubica por dirección: todo anuncio real queda cerca del centro de su colonia. |
 | `LISTINGS_FACEBOOK` | Con `1` suma Facebook Marketplace como quinta fuente. |
-| `MISSION_TIMEOUT_MS` | Plazo de la misión. Por omisión 120000 con la muestra y 300000 con el investigador. |
+| `MISSION_TIMEOUT_MS` | Plazo de la misión. Por omisión 120000 con la muestra y 480000 con el investigador. |
 | `LEASEME_MCP_TOKENS` | Tokens del conector MCP, separados por coma. Con al menos uno se monta `/mcp` (ver `api/mcp/README.md`); sin ninguno la ruta no existe. |
 | `LEASEME_TOPE_DIARIO_USD` | Tope de gasto diario del conector MCP: cada misión lanzada desde ahí aparta 0.50 USD. Por omisión 25. Se cuenta en memoria y en hora de CDMX. |
 | `MAPBOX_TOKEN` | Token de Mapbox para trayectos e isócronas. Puede ser uno secreto (`sk.`): se queda en el servidor. |

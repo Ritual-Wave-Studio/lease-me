@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import { coloniasCdmx } from "../src/adapters/coloniasCdmx";
+import { loadSafety, type SafetyData } from "../src/adapters/safetyIndex";
+
+const square = (lng: number, lat: number, d = 0.01) => [
+  [
+    [lng - d, lat - d],
+    [lng + d, lat - d],
+    [lng + d, lat + d],
+    [lng - d, lat + d],
+    [lng - d, lat - d],
+  ],
+];
+
+const data: SafetyData = {
+  fuente: "prueba",
+  periodo: ["2024-T1"],
+  delitos: "robos",
+  cortes: { media: 40, alta: 100 },
+  colonias: [
+    { c: "Pueblo Grande", a: "TLALPAN", n: 10, p: 30000, r: 3, l: "baja", g: [square(-99.16, 19.29)] },
+    { c: "Napoles", a: "BENITO JUAREZ", n: 10, p: 9000, r: 11, l: "baja", g: [square(-99.176, 19.393)] },
+    { c: "Plazuela", a: "ALVARO OBREGON", n: 0, p: 300, r: null, l: null, g: [square(-99.23, 19.3)] },
+  ],
+};
+
+describe("coloniasCdmx", () => {
+  it("da nombre, alcaldía con acentos y centro de cada colonia, sin las casi deshabitadas", () => {
+    const list = coloniasCdmx(data, []);
+    expect(list.map((c) => c.name)).toEqual(["Pueblo Grande", "Napoles"]);
+    expect(list[0]).toMatchObject({ alcaldia: "Tlalpan" });
+    expect(list[1].alcaldia).toBe("Benito Juárez");
+    expect(list[0].lat).toBeCloseTo(19.29, 3);
+    expect(list[0].lng).toBeCloseTo(-99.16, 3);
+  });
+
+  it("las colonias conocidas por sus rentas van primero y con su nombre bien escrito; después, las más pobladas", () => {
+    const list = coloniasCdmx(data, [{ name: "Nápoles", alcaldia: "Benito Juárez", lat: 19.393, lng: -99.176 }]);
+    const napoles = list.find((c) => c.alcaldia === "Benito Juárez")!;
+    const pueblo = list.find((c) => c.name === "Pueblo Grande")!;
+    expect(napoles.name).toBe("Nápoles");
+    expect(napoles.priority!).toBeGreaterThan(pueblo.priority!);
+    expect(pueblo.priority).toBe(30000);
+  });
+
+  it("una colonia conocida que el archivo nombra distinto se agrega tal cual, también primero", () => {
+    const roma = { name: "Roma Norte", alcaldia: "Cuauhtémoc", lat: 19.418, lng: -99.162 };
+    const list = coloniasCdmx(data, [roma]);
+    expect(list.find((c) => c.name === "Roma Norte")).toMatchObject({ ...roma });
+    expect(list.find((c) => c.name === "Roma Norte")!.priority!).toBeGreaterThan(30000);
+  });
+
+  it("con el archivo real da más de mil colonias de la CDMX", () => {
+    expect(coloniasCdmx(loadSafety(), []).length).toBeGreaterThan(1000);
+  });
+});
