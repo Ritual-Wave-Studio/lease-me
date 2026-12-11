@@ -23,6 +23,8 @@ export interface LatLng {
 export interface Colonia extends LatLng {
   name: string;
   alcaldia: string;
+  /** Entre dos colonias de la misma zona se busca primero la de más prioridad. */
+  priority?: number;
 }
 
 /** Un anuncio leído: lo que dice, lo que cumple y la cita de cada dato. */

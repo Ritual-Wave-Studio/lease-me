@@ -9,12 +9,15 @@ describe("listingAgents", () => {
     expect(w.timeoutMs).toBe(120_000);
   });
 
-  it("con URL y token de Jacobs usa los agentes, con más plazo y las mismas colonias", () => {
+  it("con URL y token de Jacobs usa los agentes, con más plazo, las colonias de toda la CDMX y 10 por misión", () => {
     const w = listingAgents({ JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t" });
     expect(w.source.label).toMatch(/Jacobs/);
     expect(w.verifier?.label).toMatch(/Jacobs/);
-    expect(w.timeoutMs).toBe(300_000);
-    expect(w.source.colonias()).toEqual(listingAgents({}).source.colonias());
+    expect(w.timeoutMs).toBe(480_000);
+    expect(w.source.colonias().length).toBeGreaterThan(1000);
+    expect(w.source.maxColonias).toBe(10);
+    const names = w.source.colonias().map((c) => c.name);
+    for (const c of listingAgents({}).source.colonias()) expect(names).toContain(c.name);
   });
 
   it("con solo la URL o solo el token se queda en la muestra", () => {

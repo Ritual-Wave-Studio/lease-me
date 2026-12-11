@@ -138,6 +138,38 @@ describe("jacobsAgents · buscador", () => {
     expect(found.map((i) => i.listing.sourceId)).toEqual([ok.sourceId]);
   });
 
+  it("deja fuera los anuncios de otro estado que el portal mezcla con la colonia", async () => {
+    const ags = anuncio({
+      source: "lamudi",
+      title: "Departamento en zona centro, Aguascalientes.",
+      colonia: "Zona Centro",
+      alcaldia: null,
+      evidence: [{ field: "colonia", value: "Zona Centro", quote: "Zona Centro, Aguascalientes, Aguascalientes" }],
+    });
+    const otroSinTitulo = anuncio({
+      source: "lamudi",
+      title: "Departamento en renta",
+      colonia: "Centro",
+      alcaldia: null,
+      evidence: [{ field: "colonia", value: "Centro", quote: "Centro, Querétaro, Querétaro" }],
+    });
+    const naucalpan = anuncio({
+      source: "lamudi",
+      title: "Departamento en Satélite",
+      colonia: "Ciudad Satélite",
+      alcaldia: null,
+      evidence: [{ field: "colonia", value: "Ciudad Satélite", quote: "Ciudad Satélite, Naucalpan de Juárez" }],
+    });
+    const enCalleDurango = anuncio({
+      title: "Depa en calle Durango",
+      colonia: "Roma Norte",
+      evidence: [{ field: "colonia", value: "Roma Norte", quote: "Roma Norte, Cuauhtémoc" }],
+    });
+    const { source } = jacobsAgents({ jacobs: fake({ byPortal: { lamudi: [ags, otroSinTitulo, naucalpan], inmuebles24: [enCalleDurango] } }).jacobs, colonias: [ROMA] });
+    const found = await source.search(ROMA, criteria);
+    expect(found.map((i) => i.listing.sourceId)).toEqual([enCalleDurango.sourceId]);
+  });
+
   it("si el investigador no responde, falla en vez de devolver una lista vacía", async () => {
     const { source } = jacobsAgents({ jacobs: fake({ down: true }).jacobs, colonias: [ROMA] });
     await expect(source.search(ROMA, criteria)).rejects.toThrow(/investigador/i);
@@ -168,6 +200,30 @@ describe("jacobsAgents · lector", () => {
     expect(item.facts.pet_large).toBe("no");
     expect(item.quotes.pet_small).toBe("No mascotas");
     expect(item.listing).toMatchObject({ lat: found[0].listing.lat, lng: found[0].listing.lng });
+  });
+});
+
+describe("jacobsAgents · lector en tandas", () => {
+  it("no lee más de 6 páginas a la vez aunque haya muchos candidatos", async () => {
+    const lista = Array.from({ length: 15 }, () => anuncio({ petsAllowed: null, evidence: [] }));
+    const f = fake({ byPortal: { inmuebles24: lista } });
+    let enCurso = 0;
+    let maximo = 0;
+    const leer = f.jacobs.leerAnuncio;
+    f.jacobs.leerAnuncio = async (i) => {
+      enCurso += 1;
+      maximo = Math.max(maximo, enCurso);
+      await new Promise((r) => setTimeout(r, 5));
+      enCurso -= 1;
+      return leer(i);
+    };
+    const { source } = jacobsAgents({ jacobs: f.jacobs, colonias: [ROMA] });
+    const found = await source.search(ROMA, criteria);
+    const out = await source.enrich!(found);
+    expect(out).toHaveLength(15);
+    expect(f.reads).toHaveLength(15);
+    expect(maximo).toBeLessThanOrEqual(6);
+    expect(maximo).toBeGreaterThan(1);
   });
 });
 

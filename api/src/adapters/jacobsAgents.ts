@@ -58,6 +58,23 @@ function withDetail(a: JacobsAnuncio, detail: JacobsAnuncio): JacobsAnuncio {
   return merged as JacobsAnuncio;
 }
 
+/** Páginas de anuncio que se leen a la vez: con 60 candidatos no se le pide todo junto al investigador. */
+const READ_CONCURRENCY = 6;
+
+/** Como Promise.all, pero con a lo más `limit` tareas en curso. */
+async function inBatches<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
 const idOf = (a: JacobsAnuncio) => `${a.source}:${a.sourceId}`;
 const noop = () => {};
 
@@ -86,6 +103,41 @@ const CHIP_FIELD: Partial<Record<ChipId, string>> = {
   no_aval: "requiresAval",
   parking: "parking",
 };
+
+/**
+ * Estados y ciudades fuera de la CDMX. Un portal sin resultados en la colonia a veces rellena
+ * con anuncios de otra ciudad que tiene una colonia del mismo nombre (Del Carmen en Aguascalientes).
+ */
+const ELSEWHERE = new Set(
+  [
+    "aguascalientes", "baja california", "baja california sur", "campeche", "chiapas", "chihuahua", "coahuila",
+    "colima", "durango", "guanajuato", "guerrero", "hidalgo", "jalisco", "estado de mexico", "edo mex", "edomex",
+    "michoacan", "morelos", "nayarit", "nuevo leon", "oaxaca", "puebla", "queretaro", "quintana roo",
+    "san luis potosi", "sinaloa", "sonora", "tabasco", "tamaulipas", "tlaxcala", "veracruz", "yucatan", "zacatecas",
+    "guadalajara", "zapopan", "monterrey", "merida", "cancun", "tijuana", "toluca", "leon", "morelia", "cuernavaca",
+    "pachuca", "acapulco", "metepec",
+    // Municipios del Estado de México pegados a la CDMX.
+    "naucalpan", "naucalpan de juarez", "tlalnepantla", "tlalnepantla de baz", "ecatepec", "ecatepec de morelos",
+    "nezahualcoyotl", "huixquilucan", "atizapan", "atizapan de zaragoza", "cuautitlan izcalli", "chimalhuacan",
+    "la paz", "valle de chalco", "chalco", "ixtapaluca", "tecamac", "coacalco", "texcoco",
+  ],
+);
+
+const plain = (text: string) =>
+  text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[.]/g, "").trim();
+
+/**
+ * ¿El anuncio dice estar en otro estado? Solo cuenta lo que va después de una coma
+ * ("Zona Centro, Aguascalientes"), para no confundir calles como Durango o Sonora.
+ */
+export function outsideCdmx(a: JacobsAnuncio): boolean {
+  const texts = [
+    a.title,
+    a.alcaldia ? `, ${a.alcaldia}` : null,
+    ...a.evidence.filter((e) => e.field === "colonia" || e.field === "alcaldia").map((e) => e.quote ?? null),
+  ];
+  return texts.some((text) => !!text && text.split(",").slice(1).some((part) => ELSEWHERE.has(plain(part))));
+}
 
 /** Sin precio, m², recámaras o baños no se puede comparar contra la ficha: el anuncio no entra. */
 export function toSourceListing({ anuncio: a, colonia, point }: Original): SourceListing | null {
@@ -188,13 +240,14 @@ export function jacobsAgents(opts: {
       }
       // Al listado le pueden faltar datos básicos (Pincali llega sin precio): se lee la página
       // del anuncio antes de descartarlo. Solo sale el que sigue sin esos datos tras leerlo.
+      const here = found.anuncios.filter((a) => !outsideCdmx(a));
       const toRead = new Set(
-        found.anuncios
+        here
           .filter((a) => incomplete(a) && a.source !== "facebook" && couldFit(a, criteria))
           .slice(0, opts.maxDetailReads ?? DEFAULT_DETAIL_READS),
       );
       const resolved = await Promise.all(
-        found.anuncios.map(async (anuncio): Promise<Original> => {
+        here.map(async (anuncio): Promise<Original> => {
           if (!toRead.has(anuncio)) return { anuncio, colonia };
           const read = await jacobs.leerAnuncio({ url: anuncio.url, portal: anuncio.source });
           if ("error" in read || !read.anuncio) return { anuncio, colonia };
@@ -212,17 +265,15 @@ export function jacobsAgents(opts: {
     },
 
     async enrich(items: SourceListing[]) {
-      const detailed = await Promise.all(
-        items.map(async (item) => {
-          const original = originals.get(item.listing.id);
-          if (!original || original.detailed) return original;
-          const { anuncio } = await completar(original.anuncio, { jacobs, emitir: noop });
-          const next: Original = { ...original, anuncio, detailed: true };
-          if (!toSourceListing(next)) return original;
-          originals.set(item.listing.id, next);
-          return next;
-        }),
-      );
+      const detailed = await inBatches(items, READ_CONCURRENCY, async (item) => {
+        const original = originals.get(item.listing.id);
+        if (!original || original.detailed) return original;
+        const { anuncio } = await completar(original.anuncio, { jacobs, emitir: noop });
+        const next: Original = { ...original, anuncio, detailed: true };
+        if (!toSourceListing(next)) return original;
+        originals.set(item.listing.id, next);
+        return next;
+      });
       // La dirección se ubica una por una: los servicios públicos piden ir despacio.
       const out: SourceListing[] = [];
       for (const [i, original] of detailed.entries()) {

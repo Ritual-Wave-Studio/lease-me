@@ -16,6 +16,7 @@ import {
 } from "@leaseme/shared";
 import { inMultiPolygon, toHHMM, toMinutes } from "../geo";
 import type {
+  Colonia,
   ListingSource,
   MissionRecord,
   MissionStore,
@@ -30,7 +31,9 @@ import { buildCard, chipFacts, CHIP_LABEL } from "./card";
 import { verify } from "./verify";
 
 const RETURN_DEPART_AT = "18:30";
-const DEFAULT_MAX_CANDIDATES = 24;
+const DEFAULT_MAX_CANDIDATES = 60;
+/** Cartas que se entregan por zona: las de mejor match. */
+const DEFAULT_MAX_PER_ZONE = 20;
 const DEFAULT_TIMEOUT_MS = 120_000;
 
 export interface MissionDeps {
@@ -49,6 +52,8 @@ export interface MissionDeps {
   log?: (error: unknown) => void;
   /** Tope de anuncios a los que se les miden trayectos. */
   maxCandidates?: number;
+  /** Cartas por zona (dorada y azul). Por omisión 20. */
+  maxPerZone?: number;
   /** Plazo de toda la misión. Al vencer termina en error. */
   timeoutMs?: number;
 }
@@ -133,10 +138,11 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
     // Orquestador: qué colonias tocan las zonas.
     const zones = await deps.zones.zones(anchors, criteria.idealMin, criteria.maxMin);
     const all = source.colonias();
-    const colonias = [
-      ...all.filter((c) => inMultiPolygon(c, zones.gold)),
-      ...all.filter((c) => !inMultiPolygon(c, zones.gold) && inMultiPolygon(c, zones.blue)),
-    ].slice(0, source.maxColonias ?? all.length);
+    // Mitad y mitad entre la zona dorada y la azul (si una no alcanza, la otra llena), por prioridad.
+    const byPriority = (list: Colonia[]) => [...list].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
+    const goldColonias = byPriority(all.filter((c) => inMultiPolygon(c, zones.gold)));
+    const blueColonias = byPriority(all.filter((c) => !inMultiPolygon(c, zones.gold) && inMultiPolygon(c, zones.blue)));
+    const colonias = interleave([goldColonias, blueColonias]).slice(0, source.maxColonias ?? all.length);
     await emit({ agent: "orchestrator", type: "mission_started", payload: { colonias: colonias.map((c) => c.name) } });
     if (colonias.length === 0) {
       await status("orchestrator", "done", 0, "Tus zonas no tocan ninguna colonia donde sé buscar. Prueba subir el trayecto máximo o mover un lugar.");
@@ -273,13 +279,23 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
         safety: safetyAt(item.listing),
       });
     }
+    // Se entregan las mejores de cada zona, hasta el tope por zona.
+    const perZone = deps.maxPerZone ?? DEFAULT_MAX_PER_ZONE;
+    const best = [...cards].sort((a, b) => b.match - a.match);
+    const kept = new Set([
+      ...best.filter((c) => c.zone === "gold").slice(0, perZone),
+      ...best.filter((c) => c.zone === "blue").slice(0, perZone),
+    ]);
+    const left = cards.length - kept.size;
+    cards.splice(0, cards.length, ...cards.filter((c) => kept.has(c)));
     cards.sort((a, b) => a.match - b.match);
     for (const [i, card] of cards.entries()) {
       await emit({ agent: "curator", type: "card_ready", payload: { card } });
       await status("curator", "working", i + 1);
     }
     const gold = cards.filter((c) => c.zone === "gold").length;
-    await status("curator", "done", cards.length, `${plural(cards.length, "carta lista", "cartas listas")}: ${gold} en zona dorada y ${cards.length - gold} en zona azul.`);
+    await status("curator", "done", cards.length, `${plural(cards.length, "carta lista", "cartas listas")}: ${gold} en zona dorada y ${cards.length - gold} en zona azul.` +
+        (left > 0 ? ` Me quedé con las ${perZone} mejores de cada zona.` : ""));
     await emit({ agent: "curator", type: "mission_done", payload: { cards: cards.length, discarded: discardedCount } });
   };
 
