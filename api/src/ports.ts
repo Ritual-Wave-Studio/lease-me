@@ -1,0 +1,88 @@
+// Puertos de la API: cada dependencia externa entra por una de estas interfaces,
+// así se cambia un adaptador (catálogo de muestra, agente investigador, Google Routes...)
+// sin tocar la misión ni los endpoints.
+import type {
+  Anchor,
+  ChipFacts,
+  ChipId,
+  Criteria,
+  Listing,
+  MissionEvent,
+  MissionResult,
+  Mode,
+  Poi,
+  Zones,
+} from "@leaseme/shared";
+
+export interface LatLng {
+  lat: number;
+  lng: number;
+}
+
+export interface Colonia extends LatLng {
+  name: string;
+  alcaldia: string;
+}
+
+/** Un anuncio leído: lo que dice, lo que cumple y la cita de cada dato. */
+export interface SourceListing {
+  listing: Listing;
+  facts: Partial<ChipFacts>;
+  quotes: Partial<Record<ChipId, string>>;
+}
+
+export interface ListingSource {
+  /** Nombre que se declara en la misión, para saber de dónde salieron los anuncios. */
+  readonly label: string;
+  /** Colonias donde este buscador sabe buscar. */
+  colonias(): Colonia[];
+  /** Todos los anuncios de renta de una colonia, sin filtrar. */
+  search(colonia: Colonia): Promise<SourceListing[]>;
+}
+
+export interface RouteEstimate {
+  minutes: number;
+  /** Solo en auto. */
+  freeFlowMinutes?: number;
+}
+
+export interface RouteQuery {
+  from: LatLng;
+  to: LatLng;
+  mode: Mode;
+  /** "HH:MM". Exactamente una de las dos. */
+  arriveAt?: string;
+  departAt?: string;
+}
+
+export interface RouteProvider {
+  readonly label: string;
+  route(query: RouteQuery): Promise<RouteEstimate>;
+}
+
+export interface PoiProvider {
+  readonly label: string;
+  /** Lugares alrededor de cada punto, en el mismo orden. */
+  near(points: LatLng[]): Promise<Poi[][]>;
+}
+
+export interface ZoneProvider {
+  zones(anchors: Anchor[], idealMin: number, maxMin: number): Promise<Zones>;
+}
+
+export interface MissionRecord {
+  missionId: string;
+  anchors: Anchor[];
+  criteria: Criteria;
+}
+
+export interface MissionStore {
+  create(record: MissionRecord): void;
+  has(missionId: string): boolean;
+  append(event: MissionEvent): void;
+  events(missionId: string): MissionEvent[];
+  result(missionId: string): MissionResult | null;
+  /** Avisa de cada evento nuevo. Devuelve la función para dejar de escuchar. */
+  subscribe(missionId: string, listener: (event: MissionEvent) => void): () => void;
+  running(): number;
+}
