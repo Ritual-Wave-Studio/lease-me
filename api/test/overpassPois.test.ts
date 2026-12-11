@@ -76,4 +76,17 @@ describe("overpassPois", () => {
     expect(init.signal).toBeInstanceOf(AbortSignal);
     expect(String(init.body)).toContain("pharmacy");
   });
+  it("si Overpass contesta 200 con un error de ejecución, lo trata como falla", async () => {
+    const fetchFn = vi.fn(
+      async () => new Response(JSON.stringify({ elements: [], remark: "runtime error: Query timed out" }), { status: 200 }),
+    ) as unknown as typeof fetch;
+    await expect(overpassPois({ fetch: fetchFn }).near([home])).rejects.toThrow(/runtime error/);
+  });
+
+  it("se identifica con un User-Agent propio, como pide Overpass", async () => {
+    const fetchFn = okFetch();
+    await overpassPois({ fetch: fetchFn }).near([home]);
+    const init = (fetchFn as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1] as RequestInit;
+    expect(new Headers(init.headers).get("User-Agent")).toMatch(/leaseme/i);
+  });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authConfig, geoProviders, listingAgents, mcpConfig } from "../src/wiring";
+import { authConfig, geoProviders, listingAgents, mcpConfig, poiProvider } from "../src/wiring";
 
 describe("listingAgents", () => {
   it("sin datos de Jacobs usa el catálogo de muestra y el verificador local", () => {
@@ -65,5 +65,19 @@ describe("geoProviders", () => {
 
   it("con MAPBOX_TOKEN mide con Mapbox", () => {
     expect(geoProviders({ MAPBOX_TOKEN: "sk.x" }).routes.label).toMatch(/Mapbox/);
+  });
+});
+
+describe("poiProvider", () => {
+  it("sin MAPBOX_TOKEN busca lugares en OpenStreetMap", () => {
+    expect(poiProvider({}).label).toMatch(/OpenStreetMap/);
+  });
+
+  it("con MAPBOX_TOKEN busca lugares en Mapbox", () => {
+    expect(poiProvider({ MAPBOX_TOKEN: "pk.x" }).label).toMatch(/Mapbox/);
+  });
+
+  it("POIS=none apaga los lugares", () => {
+    expect(poiProvider({ POIS: "none", MAPBOX_TOKEN: "pk.x" }).label).toMatch(/sin servicio/);
   });
 });

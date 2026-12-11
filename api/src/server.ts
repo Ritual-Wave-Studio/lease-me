@@ -1,15 +1,11 @@
 import { memoryStore } from "./adapters/memoryStore";
-import { overpassPois } from "./adapters/overpassPois";
 import { buildApp } from "./http/app";
-import type { PoiProvider } from "./ports";
-import { authConfig, geoProviders, listingAgents, mcpConfig } from "./wiring";
+import { authConfig, geoProviders, listingAgents, mcpConfig, poiProvider } from "./wiring";
 
 // Arranque de la API. Aquí se elige qué adaptador va en cada puerto.
 const env = process.env;
 const stepMs = Number(env.MISSION_STEP_MS ?? 250);
 const origins = (env.CORS_ORIGIN ?? "").split(",").map((o) => o.trim()).filter(Boolean);
-
-const noPois: PoiProvider = { label: "sin servicio de lugares", near: async (points) => points.map(() => []) };
 
 const mcp = mcpConfig(env);
 const requireUser = authConfig(env);
@@ -18,7 +14,7 @@ const app = buildApp({
   logger: true,
   store: memoryStore(),
   ...listingAgents(env),
-  pois: env.POIS === "none" ? noPois : overpassPois(),
+  pois: poiProvider(env),
   ...geoProviders(env),
   pace: stepMs > 0 ? () => new Promise((resolve) => setTimeout(resolve, stepMs)) : undefined,
   ...(origins.length > 0 ? { corsOrigin: origins } : {}),
