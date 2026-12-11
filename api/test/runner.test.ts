@@ -1,0 +1,228 @@
+import type { MissionEvent, Poi, Zones } from "@leaseme/shared";
+import { describe, expect, it } from "vitest";
+import { memoryStore } from "../src/adapters/memoryStore";
+import { circle } from "../src/geo";
+import { runMission, type MissionDeps } from "../src/mission/runner";
+import type { Colonia, RouteQuery, SourceListing } from "../src/ports";
+import { anchors, criteria, sample } from "./helpers";
+
+const NARVARTE: Colonia = { name: "Narvarte Poniente", alcaldia: "Benito Juárez", lat: 19.39, lng: -99.16 };
+const LEJOS: Colonia = { name: "Lejos", alcaldia: "Otra", lat: 19.6, lng: -99.0 };
+
+const disk = (radius: number): GeoJSON.MultiPolygon => ({
+  type: "MultiPolygon",
+  coordinates: [[circle({ lat: 19.39, lng: -99.16 }, radius)]],
+});
+const zones: Zones = { gold: disk(1500), blue: disk(4000), approximateAnchorIds: [] };
+
+const poi: Poi = { category: "shop", name: "Súper", lat: 19.39, lng: -99.16, walkMin: 5 };
+
+/** Minutos en auto según la latitud del anuncio: 19.39 → 25, 19.40 → 40, 19.41 → 55. */
+const carMinutes = (q: RouteQuery) => {
+  const home = q.to.lat === anchors[0].lat ? q.from : q.to;
+  return Math.round(25 + (home.lat - 19.39) * 1500);
+};
+
+function setup(listings: SourceListing[], over: Partial<MissionDeps> = {}) {
+  const store = memoryStore();
+  const searched: string[] = [];
+  let clock = 0;
+  const deps: MissionDeps = {
+    store,
+    source: {
+      label: "prueba",
+      colonias: () => [NARVARTE, LEJOS],
+      search: async (c) => {
+        searched.push(c.name);
+        return c.name === NARVARTE.name ? listings : [sample({ colonia: "Lejos", alcaldia: "Otra" })];
+      },
+    },
+    routes: {
+      label: "fijo",
+      route: async (q) =>
+        q.mode === "car" ? { minutes: carMinutes(q), freeFlowMinutes: 20 } : { minutes: 12 },
+    },
+    pois: { label: "fijo", near: async (points) => points.map(() => [poi]) },
+    zones: { zones: async () => zones },
+    now: () => (clock += 10),
+    ...over,
+  };
+  const record = { missionId: "m1", anchors, criteria };
+  store.create(record);
+  const run = async () => {
+    await runMission(deps, record);
+    return store.events("m1");
+  };
+  return { store, run, searched };
+}
+
+const ofType = <T extends MissionEvent["type"]>(events: MissionEvent[], type: T) =>
+  events.filter((e): e is Extract<MissionEvent, { type: T }> => e.type === type);
+
+describe("runMission", () => {
+  it("numera los eventos, empieza con el plan y termina con el conteo", async () => {
+    const { run, store, searched } = setup([sample(), sample()]);
+    const events = await run();
+    expect(events.map((e) => e.seq)).toEqual(events.map((_, i) => i + 1));
+    expect(events[0]).toMatchObject({ type: "mission_started", agent: "orchestrator", payload: { colonias: ["Narvarte Poniente"] } });
+    expect(events.at(-1)).toMatchObject({ type: "mission_done", payload: { cards: 2, discarded: 0 } });
+    expect(events.every((e, i) => i === 0 || e.at >= events[i - 1].at)).toBe(true);
+    expect(searched).toEqual(["Narvarte Poniente"]); // solo busca en colonias dentro de las zonas
+    expect(store.result("m1")!.status).toBe("done");
+  });
+
+  it("solo reporta anuncios que cumplen recámaras, baños, m² y presupuesto", async () => {
+    const ok = sample();
+    const { run } = setup([
+      ok,
+      sample({ beds: 1 }),
+      sample({ baths: 0 }),
+      sample({ m2: 40 }),
+      sample({ price: 19500, maintenance: 1000 }), // renta + mantenimiento pasa del presupuesto
+    ]);
+    const found = ofType(await run(), "listing_found");
+    expect(found.map((e) => e.payload.listingId)).toEqual([ok.listing.id]);
+    expect(found[0].agent).toBe("explorer");
+  });
+
+  it("el verificador descarta duplicados y sospechosos", async () => {
+    const a = sample({ price: 18000, m2: 64 });
+    const dup = sample({ price: 18000, m2: 64, source: "muestra_2" });
+    const bait = sample({ description: "Deja un anticipo antes de la visita." });
+    const events = await setup([a, dup, bait]).run();
+    const discarded = ofType(events, "listing_discarded");
+    expect(discarded.map((e) => [e.agent, e.payload.listingId, e.payload.status])).toEqual([
+      ["verifier", dup.listing.id, "duplicate"],
+      ["verifier", bait.listing.id, "suspicious"],
+    ]);
+    expect(ofType(events, "card_ready").map((e) => e.payload.card.listing.id)).toEqual([a.listing.id]);
+  });
+
+  it("mide ida y regreso a cada ancla, con tráfico solo en auto", async () => {
+    const events = await setup([sample()]).run();
+    const [{ payload }] = ofType(events, "card_ready");
+    expect(payload.card.commutes).toEqual([
+      { anchorId: "a1", mode: "car", direction: "to", departAt: "08:35", minutes: 25, freeFlowMinutes: 20, trafficLevel: "moderate" },
+      { anchorId: "a1", mode: "car", direction: "from", departAt: "18:30", minutes: 25, freeFlowMinutes: 20, trafficLevel: "moderate" },
+      { anchorId: "a2", mode: "walk", direction: "to", departAt: "06:48", minutes: 12 },
+      { anchorId: "a2", mode: "walk", direction: "from", departAt: "18:30", minutes: 12 },
+    ]);
+    expect(payload.card.zone).toBe("gold");
+    expect(payload.card.pois).toEqual([poi]);
+  });
+
+  it("lo que pasa del máximo sale por tiempo, nombrando el ancla", async () => {
+    const far = sample({ lat: 19.41 });
+    const events = await setup([sample(), far]).run();
+    const [d] = ofType(events, "listing_discarded");
+    expect(d.agent).toBe("commutes");
+    expect(d.payload).toMatchObject({ listingId: far.listing.id, status: "out_of_zone", reason: "Queda a 55 min de tu ancla Trabajo." });
+  });
+
+  it("entre el ideal y el máximo es azul, y avisa si en el mapa se veía dorada", async () => {
+    const blue = sample({ lat: 19.4 });
+    const events = await setup([blue]).run();
+    const [{ payload }] = ofType(events, "card_ready");
+    expect(payload.card.zone).toBe("blue");
+    expect(payload.card.zoneShifted).toBe(true); // a 1.1 km del centro: dentro de la dorada pintada
+  });
+
+  it("un indispensable que el anuncio niega saca la carta", async () => {
+    const no = sample({}, { pet_small: "no" }, { pet_small: "No se aceptan mascotas" });
+    const events = await setup([sample(), no]).run();
+    const [d] = ofType(events, "listing_discarded");
+    expect(d.agent).toBe("curator");
+    expect(d.payload).toMatchObject({ listingId: no.listing.id, status: "must_not_met" });
+    expect(d.payload.reason).toBe("El anuncio dice que no cumple con mascota chica y lo marcaste como indispensable.");
+  });
+
+  it("entrega las cartas de menor a mayor match", async () => {
+    const events = await setup([sample({ price: 19900 }), sample({ price: 15000 }), sample({ price: 17000 })]).run();
+    const matches = ofType(events, "card_ready").map((e) => e.payload.card.match);
+    expect(matches).toEqual([...matches].sort((a, b) => a - b));
+    expect(new Set(matches).size).toBeGreaterThan(1);
+  });
+
+  it("la mediana cuenta todos los anuncios leídos, también los que pasan del presupuesto", async () => {
+    const cheap = sample({ price: 15000 });
+    const pricey = [1, 2, 3, 4].map(() => sample({ price: 24000 }));
+    const events = await setup([cheap, ...pricey]).run();
+    const [{ payload }] = ofType(events, "card_ready");
+    expect(payload.card.median).toEqual({ amount: 24000, scope: "colonia" });
+  });
+
+  it("cada agente abre y cierra su trabajo, y el explorador dice de dónde salen los anuncios", async () => {
+    const events = await setup([sample()]).run();
+    const status = ofType(events, "agent_status");
+    for (const agent of ["orchestrator", "explorer", "reader", "verifier", "commutes", "neighborhood", "curator"]) {
+      expect(status.some((e) => e.agent === agent && e.payload.status === "done"), agent).toBe(true);
+    }
+    const explorer = status.find((e) => e.agent === "explorer" && e.payload.status === "working");
+    expect(explorer!.payload.note).toContain("prueba");
+  });
+
+  it("si los lugares no responden, las cartas salen sin lugares y se avisa", async () => {
+    const { run } = setup([sample()], {
+      pois: {
+        label: "roto",
+        near: async () => {
+          throw new Error("Overpass respondió 429");
+        },
+      },
+    });
+    const events = await run();
+    expect(ofType(events, "card_ready")[0].payload.card.pois).toEqual([]);
+    const note = ofType(events, "agent_status").find((e) => e.agent === "neighborhood" && e.payload.status === "done");
+    expect(note!.payload.note).toMatch(/no respondió/);
+    expect(events.at(-1)!.type).toBe("mission_done");
+  });
+
+  it("si el buscador falla, la misión termina en error sin detalles internos", async () => {
+    const logged: unknown[] = [];
+    const { run, store } = setup([], {
+      source: {
+        label: "roto",
+        colonias: () => [NARVARTE],
+        search: async () => {
+          throw new Error("token secreto caducado");
+        },
+      },
+      log: (error) => logged.push(error),
+    });
+    const events = await run();
+    const last = events.at(-1)!;
+    expect(last).toMatchObject({ type: "mission_error", payload: { message: "La misión no pudo terminar. Intenta de nuevo." } });
+    expect(JSON.stringify(events)).not.toContain("secreto");
+    expect(store.result("m1")!.status).toBe("error");
+    expect(logged).toHaveLength(1);
+  });
+
+  it("sin zonas no busca y termina con cero cartas explicando por qué", async () => {
+    const { run, searched } = setup([sample()], {
+      zones: { zones: async () => ({ gold: null, blue: null, approximateAnchorIds: [] }) },
+    });
+    const events = await run();
+    expect(searched).toEqual([]);
+    expect(events.at(-1)).toMatchObject({ type: "mission_done", payload: { cards: 0, discarded: 0 } });
+    expect(ofType(events, "agent_status")[0].payload.note).toMatch(/zonas/);
+  });
+
+  it("con muchos candidatos mide solo hasta el tope y lo dice", async () => {
+    const many = Array.from({ length: 8 }, () => sample());
+    const events = await setup(many, { maxCandidates: 5 }).run();
+    expect(ofType(events, "listing_found")).toHaveLength(5);
+    const done = ofType(events, "agent_status").find((e) => e.agent === "explorer" && e.payload.status === "done");
+    expect(done!.payload.note).toContain("5 de 8");
+  });
+
+  it("espera el ritmo pedido entre eventos", async () => {
+    let waits = 0;
+    const { run } = setup([sample()], {
+      pace: async () => {
+        waits += 1;
+      },
+    });
+    const events = await run();
+    expect(waits).toBe(events.length);
+  });
+});

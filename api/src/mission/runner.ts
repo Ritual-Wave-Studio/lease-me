@@ -1,0 +1,256 @@
+import {
+  comparablePrice,
+  medianFor,
+  mustCheck,
+  trafficLevel,
+  worstAnchor,
+  zoneFor,
+  type AgentId,
+  type Anchor,
+  type Card,
+  type ChipId,
+  type Commute,
+  type Discarded,
+  type MissionEvent,
+  type Poi,
+} from "@leaseme/shared";
+import { inMultiPolygon, toHHMM, toMinutes } from "../geo";
+import type {
+  ListingSource,
+  MissionRecord,
+  MissionStore,
+  PoiProvider,
+  RouteProvider,
+  SourceListing,
+  ZoneProvider,
+} from "../ports";
+import { buildCard, chipFacts, CHIP_LABEL } from "./card";
+import { verify } from "./verify";
+
+const RETURN_DEPART_AT = "18:30";
+const DEFAULT_MAX_CANDIDATES = 24;
+
+export interface MissionDeps {
+  store: MissionStore;
+  source: ListingSource;
+  routes: RouteProvider;
+  pois: PoiProvider;
+  zones: ZoneProvider;
+  now?: () => number;
+  /** Pausa antes de cada evento, para que la misión se pueda seguir en pantalla. */
+  pace?: () => Promise<void>;
+  log?: (error: unknown) => void;
+  /** Tope de anuncios a los que se les miden trayectos. */
+  maxCandidates?: number;
+}
+
+type EventBody = MissionEvent extends infer E
+  ? E extends MissionEvent
+    ? Pick<E, "agent" | "type" | "payload">
+    : never
+  : never;
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Reparte por turnos entre colonias, para que el tope no se lo lleve la primera. */
+function interleave<T>(groups: T[][]): T[] {
+  const out: T[] = [];
+  for (let i = 0; groups.some((g) => i < g.length); i++) {
+    for (const g of groups) if (i < g.length) out.push(g[i]);
+  }
+  return out;
+}
+
+async function measure(routes: RouteProvider, item: SourceListing, anchors: Anchor[]): Promise<Commute[]> {
+  const home = { lat: item.listing.lat, lng: item.listing.lng };
+  const trips: Commute[] = [];
+  for (const anchor of anchors) {
+    const to = await routes.route({ from: home, to: anchor, mode: anchor.mode, arriveAt: anchor.arriveAt });
+    const from = await routes.route({ from: anchor, to: home, mode: anchor.mode, departAt: RETURN_DEPART_AT });
+    const legs = [
+      { direction: "to" as const, r: to, departAt: toHHMM(toMinutes(anchor.arriveAt) - to.minutes) },
+      { direction: "from" as const, r: from, departAt: RETURN_DEPART_AT },
+    ];
+    for (const { direction, r, departAt } of legs) {
+      const level = anchor.mode === "car" ? trafficLevel(r.minutes, r.freeFlowMinutes) : null;
+      trips.push({
+        anchorId: anchor.id,
+        mode: anchor.mode,
+        direction,
+        departAt,
+        minutes: r.minutes,
+        ...(level && r.freeFlowMinutes !== undefined
+          ? { freeFlowMinutes: r.freeFlowMinutes, trafficLevel: level }
+          : {}),
+      });
+    }
+  }
+  return trips;
+}
+
+/**
+ * Corre una misión completa y deja cada paso como evento en el almacén.
+ * Nunca lanza: si algo falla, la misión termina con un evento de error.
+ */
+export async function runMission(deps: MissionDeps, record: MissionRecord): Promise<void> {
+  const { store, source, routes } = deps;
+  const { missionId, anchors, criteria } = record;
+  const now = deps.now ?? Date.now;
+  const startedAt = now();
+  let seq = 0;
+
+  const emit = async (body: EventBody) => {
+    await deps.pace?.();
+    seq += 1;
+    store.append({ missionId, seq, at: Math.max(0, now() - startedAt), ...body } as MissionEvent);
+  };
+  const status = (agent: AgentId, s: "working" | "done", count: number, note?: string) =>
+    emit({ agent, type: "agent_status", payload: { status: s, count, ...(note ? { note } : {}) } });
+  const discard = (agent: AgentId, item: SourceListing, st: Discarded["status"], reason: string) =>
+    emit({
+      agent,
+      type: "listing_discarded",
+      payload: { listingId: item.listing.id, title: item.listing.title, status: st, reason },
+    });
+
+  let discardedCount = 0;
+  try {
+    // Orquestador: qué colonias tocan las zonas.
+    const zones = await deps.zones.zones(anchors, criteria.idealMin, criteria.maxMin);
+    const colonias = source
+      .colonias()
+      .filter((c) => inMultiPolygon(c, zones.gold) || inMultiPolygon(c, zones.blue));
+    await emit({ agent: "orchestrator", type: "mission_started", payload: { colonias: colonias.map((c) => c.name) } });
+    if (colonias.length === 0) {
+      await status("orchestrator", "done", 0, "Tus zonas no tocan ninguna colonia donde sé buscar. Prueba subir el trayecto máximo o mover un lugar.");
+      await emit({ agent: "curator", type: "mission_done", payload: { cards: 0, discarded: 0 } });
+      return;
+    }
+    await status("orchestrator", "done", colonias.length, `Armé el plan: ${plural(colonias.length, "colonia", "colonias")} entre tu zona dorada y tu zona azul.`);
+
+    // Explorador: lee todo lo de cada colonia y se queda con lo que cumple lo básico.
+    await status("explorer", "working", 0, `Buscando en ${plural(colonias.length, "colonia", "colonias")}. Fuente: ${source.label}.`);
+    const byColonia: SourceListing[][] = [];
+    for (const colonia of colonias) byColonia.push(await source.search(colonia));
+    const read = byColonia.flat();
+    const fits = (item: SourceListing) =>
+      item.listing.beds >= criteria.beds &&
+      item.listing.baths >= criteria.baths &&
+      item.listing.m2 >= criteria.minM2 &&
+      comparablePrice(item.listing) <= criteria.maxPrice;
+    const fitting = interleave(byColonia.map((group) => group.filter(fits)));
+    const candidates = fitting.slice(0, deps.maxCandidates ?? DEFAULT_MAX_CANDIDATES);
+    for (const [i, item] of candidates.entries()) {
+      const { id, source: portal, title } = item.listing;
+      await emit({ agent: "explorer", type: "listing_found", payload: { listingId: id, source: portal, title } });
+      await status("explorer", "working", i + 1);
+    }
+    await status(
+      "explorer",
+      "done",
+      candidates.length,
+      `Leí ${plural(read.length, "anuncio", "anuncios")}; ${fitting.length} cumplen recámaras, baños y presupuesto.` +
+        (fitting.length > candidates.length ? ` Sigo con ${candidates.length} de ${fitting.length}.` : ""),
+    );
+
+    // Lector: los datos y sus citas ya vienen del buscador.
+    await status("reader", "working", 0, "Leyendo cada anuncio y guardando la cita de cada dato.");
+    await status("reader", "done", candidates.length, "Lo que un anuncio no dice queda como pregunta para el mensaje.");
+
+    // Verificador: duplicados y sospechosos, contra todo lo leído.
+    await status("verifier", "working", 0, "Comparando precios contra la mediana y buscando duplicados.");
+    const { unique, issues } = verify(read);
+    const verified: SourceListing[] = [];
+    for (const item of candidates) {
+      const issue = issues.get(item.listing.id);
+      if (!issue) {
+        verified.push(item);
+        continue;
+      }
+      discardedCount += 1;
+      await discard("verifier", item, issue.status, issue.reason);
+    }
+    await status("verifier", "done", candidates.length, `${plural(verified.length, "anuncio pasó", "anuncios pasaron")} la revisión.`);
+
+    // Trayectos: ida y regreso a cada ancla; lo que pasa del máximo sale.
+    await status("commutes", "working", 0, `Midiendo ida y regreso a ${anchors.map((a) => a.label).join(" y ")}. Fuente: ${routes.label}.`);
+    const inZone: { item: SourceListing; commutes: Commute[] }[] = [];
+    for (const [i, item] of verified.entries()) {
+      const commutes = await measure(routes, item, anchors);
+      const worst = worstAnchor(commutes);
+      if (!worst || zoneFor(worst.minutes, criteria.idealMin, criteria.maxMin) === "out") {
+        const label = anchors.find((a) => a.id === worst?.anchorId)?.label ?? "";
+        discardedCount += 1;
+        await discard("commutes", item, "out_of_zone", `Queda a ${worst?.minutes ?? "?"} min de tu ancla ${label}.`);
+      } else {
+        inZone.push({ item, commutes });
+      }
+      await status("commutes", "working", i + 1);
+    }
+    await status("commutes", "done", verified.length, `Medí ${plural(verified.length, "depa", "depas")}; ${inZone.length} quedan dentro de tu tiempo máximo.`);
+
+    // Vecindario: si el servicio no responde, la misión sigue y lo declara.
+    await status("neighborhood", "working", 0, `Buscando qué hay a pie de cada depa. Fuente: ${deps.pois.label}.`);
+    let places: Poi[][] = inZone.map(() => []);
+    let placesNote = "Ubiqué súper, transporte, parques, salud, mascotas y comida.";
+    try {
+      const found = await deps.pois.near(inZone.map(({ item }) => ({ lat: item.listing.lat, lng: item.listing.lng })));
+      if (found.length === inZone.length) places = found;
+    } catch (error) {
+      deps.log?.(error);
+      placesNote = "El servicio de lugares no respondió: las cartas salen sin lugares cercanos.";
+    }
+    await status("neighborhood", "done", inZone.length, placesNote);
+
+    // Curador: indispensables, match y cartas.
+    await status("curator", "working", 0, "Calculando el match y armando las cartas.");
+    const uniqueListings = unique.map((item) => item.listing);
+    const cards: Card[] = [];
+    for (const [i, { item, commutes }] of inZone.entries()) {
+      const facts = chipFacts(item.facts);
+      if (mustCheck(criteria.chips, facts).excluded) {
+        const failed = (Object.keys(criteria.chips) as ChipId[]).filter(
+          (id) => criteria.chips[id] === "must" && facts[id] === "no",
+        );
+        discardedCount += 1;
+        await discard(
+          "curator",
+          item,
+          "must_not_met",
+          `El anuncio dice que no cumple con ${failed.map((id) => CHIP_LABEL[id]).join(" y ")} y lo marcaste como indispensable.`,
+        );
+        continue;
+      }
+      cards.push(
+        buildCard({
+          source: item,
+          anchors,
+          criteria,
+          commutes,
+          pois: places[i],
+          median: medianFor(item.listing, uniqueListings),
+          mapLooksGold: inMultiPolygon(item.listing, zones.gold),
+        }),
+      );
+    }
+    cards.sort((a, b) => a.match - b.match);
+    for (const [i, card] of cards.entries()) {
+      await emit({ agent: "curator", type: "card_ready", payload: { card } });
+      await status("curator", "working", i + 1);
+    }
+    const gold = cards.filter((c) => c.zone === "gold").length;
+    await status("curator", "done", cards.length, `${plural(cards.length, "carta lista", "cartas listas")}: ${gold} en zona dorada y ${cards.length - gold} en zona azul.`);
+    await emit({ agent: "curator", type: "mission_done", payload: { cards: cards.length, discarded: discardedCount } });
+  } catch (error) {
+    deps.log?.(error);
+    try {
+      await emit({
+        agent: "orchestrator",
+        type: "mission_error",
+        payload: { message: "La misión no pudo terminar. Intenta de nuevo." },
+      });
+    } catch (inner) {
+      deps.log?.(inner);
+    }
+  }
+}
