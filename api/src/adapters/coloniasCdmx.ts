@@ -53,13 +53,15 @@ export function coloniasCdmx(data: SafetyData, known: Colonia[], opts: { skipHig
   const knownBy = new Map(known.map((c) => [`${plain(c.name)}|${plain(c.alcaldia)}`, c]));
   const out: Colonia[] = [];
   const matched = new Set<Colonia>();
+  // Conocidas que solo aparecieron en polígonos altos saltados: no se agregan al final.
+  const skippedKnown = new Set<Colonia>();
   for (const c of data.colonias) {
     if (c.p < MIN_POPULATION || c.g.length === 0) continue;
     const alcaldia = ALCALDIAS[c.a.toUpperCase()] ?? titleCase(c.a);
     if (opts.skipHigh && c.l === "alta") {
       // Tampoco entra como conocida: queda marcada para no agregarla al final.
       const skipped = knownBy.get(`${plain(c.c)}|${plain(alcaldia)}`);
-      if (skipped) matched.add(skipped);
+      if (skipped) skippedKnown.add(skipped);
       continue;
     }
     // Una colonia conocida toma el lugar de un solo polígono, aunque el archivo repita el nombre.
@@ -74,6 +76,6 @@ export function coloniasCdmx(data: SafetyData, known: Colonia[], opts: { skipHig
       ...(c.l === "alta" ? { highCrime: true } : {}),
     });
   }
-  for (const c of known) if (!matched.has(c)) out.push({ ...c, priority: KNOWN_BONUS });
+  for (const c of known) if (!matched.has(c) && !skippedKnown.has(c)) out.push({ ...c, priority: KNOWN_BONUS });
   return out;
 }

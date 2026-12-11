@@ -40,7 +40,9 @@ export function listingAgents(env: Env): {
   }
   const client = crearClienteJacobs({ url: env.JACOBS_MCP_URL, token: env.JACOBS_MCP_TOKEN });
   // Una búsqueda de colonia y portal se paga una vez y se reutiliza mientras siga vigente (4 días por omisión).
-  const days = env.LISTINGS_CACHE_DAYS === undefined ? 4 : Number(env.LISTINGS_CACHE_DAYS);
+  // Vacía o mal escrita no apaga el caché; solo un 0 explícito lo apaga.
+  const rawDays = Number(env.LISTINGS_CACHE_DAYS);
+  const days = env.LISTINGS_CACHE_DAYS?.trim() && Number.isFinite(rawDays) ? rawDays : 4;
   // Lo que dice cada anuncio casi no cambia: su lectura dura más (21 días por omisión).
   const readDays = Number(env.LISTINGS_READ_DAYS) > 0 ? Number(env.LISTINGS_READ_DAYS) : 21;
   const cached = days > 0;

@@ -31,7 +31,8 @@ export function cardDetails(maxMissions = 200): CardDetails {
   return {
     remember: (missionId, input, card) => bucket(missionId).set(card.id, { input, card, read: false }),
     get: (missionId, cardId) => missions.get(missionId)?.get(cardId),
-    set: (missionId, cardId, entry) => bucket(missionId).set(cardId, entry),
+    // Si la misión ya se olvidó mientras se leía el anuncio, no se revive (echaría a otra).
+    set: (missionId, cardId, entry) => void missions.get(missionId)?.set(cardId, entry),
   };
 }
 

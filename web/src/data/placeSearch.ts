@@ -33,7 +33,8 @@ export function createPlaceSearch(token: string | undefined, doFetch: typeof fet
     url.searchParams.set("country", "mx");
     url.searchParams.set("proximity", CDMX);
     url.searchParams.set("bbox", CDMX_BBOX.join(","));
-    url.searchParams.set("limit", "5");
+    // Se piden 10 porque lo que cae fuera de la CDMX se descarta; se muestran hasta 5.
+    url.searchParams.set("limit", "10");
     url.searchParams.set("access_token", token);
     let res: Response;
     try {
@@ -51,6 +52,6 @@ export function createPlaceSearch(token: string | undefined, doFetch: typeof fet
       // Por ahora la app solo busca en la CDMX.
       if (!inCdmx(c[1], c[0], address)) return [];
       return [{ name, address, lat: c[1], lng: c[0] }];
-    });
+    }).slice(0, 5);
   };
 }

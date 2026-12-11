@@ -134,4 +134,11 @@ describe("cachedJacobs", () => {
     expect(calls.leer).toBe(1);
     expect(calls.buscar).toBe(2);
   });
+
+  it("el caché en memoria tiene tope: al pasarlo se va la llave más vieja", async () => {
+    const cache = memoryCache(3);
+    for (const k of ["a", "b", "c", "d"]) await cache.set(k, k, 0);
+    expect(await cache.get("a")).toBeNull();
+    expect(await cache.get("d")).toMatchObject({ value: "d" });
+  });
 });

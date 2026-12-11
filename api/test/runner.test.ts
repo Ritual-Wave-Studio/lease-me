@@ -584,4 +584,14 @@ describe("runMission", () => {
     ]);
     expect(ofType(events, "card_ready")).toHaveLength(1);
   });
+
+  it("guardar el detalle de una misión ya olvidada no la revive ni echa a otra", () => {
+    const details = cardDetails(1);
+    const entry = { input: {} as never, card: { id: "c1" } as never, read: false };
+    details.remember("m1", entry.input, entry.card);
+    details.remember("m2", entry.input, entry.card);
+    details.set("m1", "c1", { ...entry, read: true });
+    expect(details.get("m1", "c1")).toBeUndefined();
+    expect(details.get("m2", "c1")).toBeDefined();
+  });
 });

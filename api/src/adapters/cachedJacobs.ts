@@ -18,13 +18,16 @@ export async function readMany(cache: JsonCache, keys: string[]): Promise<Map<st
   return new Map(keys.flatMap((k, i) => (hits[i] ? [[k, hits[i]!] as const] : [])));
 }
 
-export function memoryCache(): JsonCache {
+/** En memoria, con tope de llaves: al pasarlo se va la más vieja. */
+export function memoryCache(maxKeys = 5_000): JsonCache {
   const map = new Map<string, { value: unknown; storedAt: number }>();
   return {
     get: async (key) => map.get(key) ?? null,
     getMany: async (keys) => new Map(keys.flatMap((k) => (map.has(k) ? [[k, map.get(k)!] as const] : []))),
     set: async (key, value, storedAt) => {
+      map.delete(key);
       map.set(key, { value, storedAt });
+      if (map.size > maxKeys) map.delete(map.keys().next().value!);
     },
   };
 }
