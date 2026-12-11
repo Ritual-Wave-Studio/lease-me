@@ -12,6 +12,7 @@ import { loadSafety, safetyIndex } from "./adapters/safetyIndex";
 import { coloniasCdmx } from "./adapters/coloniasCdmx";
 import { jacobsAgents } from "./adapters/jacobsAgents";
 import { nominatimGeocoder } from "./adapters/nominatimGeocoder";
+import { pincaliPrice } from "./adapters/pincaliPrice";
 import { supabaseAuth } from "./adapters/supabaseAuth";
 import { supabaseCache } from "./adapters/supabaseCache";
 import { rentedListings } from "./adapters/rentedListings";
@@ -55,9 +56,12 @@ export function listingAgents(env: Env): {
   // Cada anuncio encontrado queda como fila: sirve para saltar colonias sin nada en el presupuesto.
   const archive =
     env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY ? supabaseArchive({ url: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_KEY }) : memoryArchive();
-  const jacobs = cached
-    ? cachedJacobs(client, { cache: store, ttlMs: days * 86_400_000, readTtlMs: readDays * 86_400_000, log: (m) => console.warn(m) })
-    : client;
+  // Encima del caché: también completa el precio de Pincali en búsquedas guardadas sin él.
+  const jacobs = pincaliPrice(
+    cached
+      ? cachedJacobs(client, { cache: store, ttlMs: days * 86_400_000, readTtlMs: readDays * 86_400_000, log: (m) => console.warn(m) })
+      : client,
+  );
   const agents = jacobsAgents({
     jacobs,
     // Toda la CDMX, con las del catálogo primero; 10 por misión, mitad dorada y mitad azul.
