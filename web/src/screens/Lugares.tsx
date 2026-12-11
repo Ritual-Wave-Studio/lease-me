@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Anchor, Mode } from "@leaseme/shared";
 import { MapView, type MapPin } from "../components/MapView";
 import type { MissionClient } from "../data/missionClient";
+import type { Place, PlaceSearch } from "../data/placeSearch";
 import { t, type TextKey } from "../i18n";
 import { useStore } from "../state/store";
 
@@ -32,7 +33,7 @@ function nextAnchorId(anchors: Anchor[]): string {
 
 type ZoneRequest = "idle" | "loading" | "ready" | "error";
 
-export function Lugares({ client }: { client: MissionClient }) {
+export function Lugares({ client, placeSearch }: { client: MissionClient; placeSearch?: PlaceSearch | null }) {
   const { state, dispatch } = useStore();
   const { anchors, criteria, zones, lang } = state;
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -40,6 +41,46 @@ export function Lugares({ client }: { client: MissionClient }) {
   const [request, setRequest] = useState<ZoneRequest>("idle");
   const [attempt, setAttempt] = useState(0);
   const latestCall = useRef(0);
+  const [query, setQuery] = useState("");
+  const [places, setPlaces] = useState<Place[]>([]);
+  const [searchState, setSearchState] = useState<"idle" | "loading" | "done" | "error">("idle");
+  const [focus, setFocus] = useState<{ lat: number; lng: number; zoom: number } | null>(null);
+  const latestSearch = useRef(0);
+
+  // Busca cuando dejas de escribir, no con cada tecla.
+  useEffect(() => {
+    if (!placeSearch) return;
+    const call = ++latestSearch.current;
+    if (query.trim().length < 3) {
+      setPlaces([]);
+      setSearchState("idle");
+      return;
+    }
+    const timer = setTimeout(() => {
+      setSearchState("loading");
+      placeSearch(query).then(
+        (found) => {
+          if (call !== latestSearch.current) return;
+          setPlaces(found);
+          setSearchState("done");
+        },
+        () => {
+          if (call !== latestSearch.current) return;
+          setPlaces([]);
+          setSearchState("error");
+        },
+      );
+    }, DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [query, placeSearch]);
+
+  const pickPlace = (p: Place) => {
+    setDraft((d) => ({ lat: p.lat, lng: p.lng, label: p.name || p.address, arriveAt: d?.arriveAt ?? "09:00", mode: d?.mode ?? "car" }));
+    setFocus({ lat: p.lat, lng: p.lng, zoom: 14 });
+    setQuery("");
+    setPlaces([]);
+    setSearchState("idle");
+  };
 
   useEffect(() => {
     const call = ++latestCall.current;
@@ -109,6 +150,7 @@ export function Lugares({ client }: { client: MissionClient }) {
           pins={pins}
           zones={zones}
           showBlue={showBlue}
+          focus={focus}
           onMapClick={newDraft}
         />
         <p className="map-note">{t(lang, "zones_no_traffic")}</p>
@@ -117,6 +159,37 @@ export function Lugares({ client }: { client: MissionClient }) {
         <div>
           <h2>{t(lang, "lugares_title")}</h2>
           <p className="muted">{t(lang, "lugares_hint")}</p>
+          {placeSearch && (
+            <div className="place-search">
+              <label>
+                {t(lang, "search_place")}
+                <input
+                  type="search"
+                  role="combobox"
+                  aria-expanded={places.length > 0}
+                  aria-controls="place-results"
+                  autoComplete="off"
+                  placeholder={t(lang, "search_place_hint")}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </label>
+              {places.length > 0 && (
+                <ul id="place-results" role="listbox" className="place-results">
+                  {places.map((p, i) => (
+                    <li key={`${p.lat},${p.lng},${i}`} role="option" aria-selected={false} tabIndex={0}
+                      onClick={() => pickPlace(p)}
+                      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && pickPlace(p)}>
+                      <strong>{p.name}</strong>
+                      {p.address && <span className="muted"> {p.address}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {searchState === "done" && places.length === 0 && <p className="muted">{t(lang, "search_none")}</p>}
+              {searchState === "error" && <p className="notice notice--warn">{t(lang, "search_failed")}</p>}
+            </div>
+          )}
           {!draft && (
             <button type="button" className="btn btn--small" onClick={() => newDraft(CDMX_CENTER)}>
               {t(lang, "add_place")}
@@ -159,6 +232,8 @@ export function Lugares({ client }: { client: MissionClient }) {
                 ))}
               </select>
             </label>
+            <details className="coords" open={!placeSearch}>
+            <summary>{t(lang, "coords_adjust")}</summary>
             <div className="grid-2">
               <label>
                 {t(lang, "latitude")}
@@ -179,6 +254,7 @@ export function Lugares({ client }: { client: MissionClient }) {
                 />
               </label>
             </div>
+            </details>
             <div className="row">
               <button
                 type="submit"
