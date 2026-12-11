@@ -13,7 +13,7 @@ Proyecto del Deskathon 2026.
 | `web/` | El front: React, TypeScript y Vite. Cinco pantallas: Lugares, Ficha, Misión, Cartas y Expediente. |
 | `shared/` | Tipos del contrato entre front y API, y las reglas puras (match, tráfico, mediana, zonas, costo de entrada). Lo usan los dos lados. |
 | `fixtures/` | Una misión grabada con datos inventados, para que el front funcione sin API. |
-| `api/` | La API (Node, TypeScript, Fastify). Todavía no existe; va aquí. |
+| `api/` | La API (Node, TypeScript, Fastify): zonas, misiones, eventos en vivo y repetición. |
 | `docs/` | Spec y plan de implementación. |
 
 ## Cómo correrlo
@@ -23,11 +23,39 @@ Hace falta Node 22 o más reciente.
 ```bash
 npm install
 npm run dev -w web     # abre http://localhost:5173
-npm test               # pruebas de shared, fixtures y web
+npm test               # pruebas de shared, fixtures, web y api
+npm run dev -w api     # levanta la API en http://localhost:3000
 npm run build -w web   # compila el front a web/dist
 ```
 
 Sin configurar nada, el front reproduce la misión grabada de `fixtures/mission-demo.json`. Para verla completa, agrega dos lugares en el mapa, continúa a la Ficha y lanza la misión.
+
+## La API
+
+Para que el front use la API en vez de la misión grabada, levántala y pon `VITE_API_URL=http://localhost:3000` en `web/.env.local`.
+
+Cada dependencia externa entra por un puerto (`api/src/ports.ts`) y hoy tiene un adaptador que no necesita llaves:
+
+| Puerto | Adaptador de hoy | Lo que sigue |
+|---|---|---|
+| Anuncios | Catálogo de muestra: anuncios inventados de 27 colonias, siempre los mismos. | El agente investigador, que lee portales reales. |
+| Trayectos | Estimación por distancia. El tráfico es aproximado, no medido. | Google Routes. |
+| Zonas | Círculos por ancla, marcados como aproximados. | Isócronas de Mapbox. |
+| Lugares cercanos | OpenStreetMap vía Overpass, sin llave. Si no responde, las cartas salen sin lugares y la misión lo dice. | |
+| Misiones | En memoria: se pierden al reiniciar. | Postgres. |
+
+El match, las zonas, la mediana y el costo de entrada se calculan con las reglas de `shared/`, las mismas que usa el front.
+
+Variables de entorno de la API:
+
+| Variable | Para qué |
+|---|---|
+| `PORT`, `HOST` | Dónde escucha. Por omisión `0.0.0.0:3000`. |
+| `CORS_ORIGIN` | Orígenes del front permitidos, separados por coma. Vacía: cualquiera. |
+| `MISSION_STEP_MS` | Pausa entre eventos de la misión, para poder seguirla en pantalla. Por omisión 250. |
+| `POIS` | Con `none` no consulta lugares cercanos. |
+
+En Railway: `npm run start -w api`.
 
 ## Variables de entorno del front
 
