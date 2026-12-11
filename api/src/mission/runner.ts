@@ -165,7 +165,7 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
       item.listing.m2 >= criteria.minM2 &&
       comparablePrice(item.listing) <= criteria.maxPrice;
     const fitting = interleave(byColonia.map((group) => group.filter(fits)));
-    let candidates = fitting.slice(0, deps.maxCandidates ?? DEFAULT_MAX_CANDIDATES);
+    const candidates = fitting.slice(0, deps.maxCandidates ?? DEFAULT_MAX_CANDIDATES);
     for (const [i, item] of candidates.entries()) {
       const { id, source: portal, title } = item.listing;
       await emit({ agent: "explorer", type: "listing_found", payload: { listingId: id, source: portal, title } });
@@ -179,51 +179,72 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
         (fitting.length > candidates.length ? ` Sigo con ${candidates.length} de ${fitting.length}.` : ""),
     );
 
-    // Lector: completa el detalle de los candidatos, si el buscador sabe hacerlo.
+    // Trayectos: ida y regreso a cada ancla; lo que pasa del máximo sale antes de gastar en leerlo.
+    const outOfZone = (commutes: Commute[]) => {
+      const worst = worstAnchor(commutes);
+      return !worst || zoneFor(worst.minutes, criteria.idealMin, criteria.maxMin) === "out" ? (worst ?? null) : false;
+    };
+    const dropOut = async (item: SourceListing, worst: { anchorId: string; minutes: number } | null) => {
+      const label = anchors.find((a) => a.id === worst?.anchorId)?.label ?? "";
+      discardedCount += 1;
+      await discard("commutes", item, "out_of_zone", `Queda a ${worst?.minutes ?? "?"} min de tu ancla ${label}.`);
+    };
+    await status("commutes", "working", 0, `Midiendo ida y regreso a ${anchors.map((a) => a.label).join(" y ")}. Fuente: ${routes.label}.`);
+    let inZone: { item: SourceListing; commutes: Commute[] }[] = [];
+    for (const [i, item] of candidates.entries()) {
+      const commutes = await measure(routes, item, anchors);
+      const out = outOfZone(commutes);
+      if (out !== false) await dropOut(item, out);
+      else inZone.push({ item, commutes });
+      await status("commutes", "working", i + 1);
+    }
+
+    // Lector: completa el detalle solo de lo que quedó dentro de tu tiempo, si el buscador sabe hacerlo.
     await status("reader", "working", 0, "Leyendo cada anuncio y guardando la cita de cada dato.");
     let readerNote = "Lo que un anuncio no dice queda como pregunta para el mensaje.";
-    if (source.enrich) {
+    if (source.enrich && inZone.length > 0) {
       try {
-        const detailed = await source.enrich(candidates);
-        if (detailed.length === candidates.length) candidates = detailed;
+        const detailed = await source.enrich(inZone.map(({ item }) => item));
+        if (detailed.length === inZone.length) {
+          const next: typeof inZone = [];
+          for (const [i, { item, commutes }] of inZone.entries()) {
+            const fresh = detailed[i];
+            const moved = fresh.listing.lat !== item.listing.lat || fresh.listing.lng !== item.listing.lng;
+            if (!moved) {
+              next.push({ item: fresh, commutes });
+              continue;
+            }
+            // Con la dirección del anuncio el punto cambió: se vuelve a medir desde ahí.
+            const remeasured = await measure(routes, fresh, anchors);
+            const out = outOfZone(remeasured);
+            if (out !== false) await dropOut(fresh, out);
+            else next.push({ item: fresh, commutes: remeasured });
+          }
+          inZone = next;
+        }
       } catch (error) {
         deps.log?.(error);
         readerNote = "No se pudo leer el detalle de los anuncios: lo que falta queda como pregunta para el mensaje.";
       }
     }
-    await status("reader", "done", candidates.length, readerNote);
+    await status("reader", "done", inZone.length, readerNote);
+    await status("commutes", "done", candidates.length, `Medí ${plural(candidates.length, "depa", "depas")}; ${inZone.length} quedan dentro de tu tiempo máximo.`);
 
     // Verificador: duplicados y sospechosos, contra todo lo leído.
     await status("verifier", "working", 0, "Comparando precios contra la mediana y buscando duplicados.");
     const { unique, issues } = deps.verifier ? await deps.verifier.verify(read) : verify(read);
-    const verified: SourceListing[] = [];
-    for (const item of candidates) {
-      const issue = issues.get(item.listing.id);
+    const verified: typeof inZone = [];
+    for (const entry of inZone) {
+      const issue = issues.get(entry.item.listing.id);
       if (!issue) {
-        verified.push(item);
+        verified.push(entry);
         continue;
       }
       discardedCount += 1;
-      await discard("verifier", item, issue.status, issue.reason);
+      await discard("verifier", entry.item, issue.status, issue.reason);
     }
-    await status("verifier", "done", candidates.length, `${plural(verified.length, "anuncio pasó", "anuncios pasaron")} la revisión.`);
-
-    // Trayectos: ida y regreso a cada ancla; lo que pasa del máximo sale.
-    await status("commutes", "working", 0, `Midiendo ida y regreso a ${anchors.map((a) => a.label).join(" y ")}. Fuente: ${routes.label}.`);
-    const inZone: { item: SourceListing; commutes: Commute[] }[] = [];
-    for (const [i, item] of verified.entries()) {
-      const commutes = await measure(routes, item, anchors);
-      const worst = worstAnchor(commutes);
-      if (!worst || zoneFor(worst.minutes, criteria.idealMin, criteria.maxMin) === "out") {
-        const label = anchors.find((a) => a.id === worst?.anchorId)?.label ?? "";
-        discardedCount += 1;
-        await discard("commutes", item, "out_of_zone", `Queda a ${worst?.minutes ?? "?"} min de tu ancla ${label}.`);
-      } else {
-        inZone.push({ item, commutes });
-      }
-      await status("commutes", "working", i + 1);
-    }
-    await status("commutes", "done", verified.length, `Medí ${plural(verified.length, "depa", "depas")}; ${inZone.length} quedan dentro de tu tiempo máximo.`);
+    await status("verifier", "done", inZone.length, `${plural(verified.length, "anuncio pasó", "anuncios pasaron")} la revisión.`);
+    inZone = verified;
 
     // Vecindario: si el servicio no responde, la misión sigue y lo declara.
     await status("neighborhood", "working", 0, `Buscando qué hay a pie de cada depa. Fuente: ${deps.pois.label}.`);

@@ -338,6 +338,42 @@ describe("runMission", () => {
     expect(ofType(events, "card_ready")[0].payload.card.listing.deposit).toBe(12345);
   });
 
+  it("el lector no gasta en anuncios que quedan fuera de tu tiempo máximo", async () => {
+    const cerca = sample({ lat: 19.39 });
+    const lejos = sample({ lat: 19.42 }); // 70 min en auto: fuera de zona
+    const seen: string[][] = [];
+    const { run } = setup([], {
+      source: {
+        label: "con detalle",
+        colonias: () => [NARVARTE],
+        search: async () => [cerca, lejos],
+        enrich: async (items) => {
+          seen.push(items.map((i) => i.listing.id));
+          return items;
+        },
+      },
+    });
+    const events = await run();
+    expect(seen).toEqual([[cerca.listing.id]]);
+    expect(ofType(events, "listing_discarded").map((e) => e.payload.listingId)).toEqual([lejos.listing.id]);
+  });
+
+  it("si el lector mueve el anuncio de lugar, vuelve a medir sus trayectos", async () => {
+    const item = sample({ lat: 19.39 });
+    const { run } = setup([], {
+      source: {
+        label: "reubica",
+        colonias: () => [NARVARTE],
+        search: async () => [item],
+        enrich: async (items) => items.map((i) => ({ ...i, listing: { ...i.listing, lat: 19.4 } })),
+      },
+    });
+    const events = await run();
+    const card = ofType(events, "card_ready")[0].payload.card;
+    expect(card.listing.lat).toBe(19.4);
+    expect(card.zone).toBe("blue"); // 40 min desde el nuevo punto
+  });
+
   it("si el lector falla, la misión sigue con lo que ya traía el anuncio y lo dice", async () => {
     const { run } = setup([sample()], {
       source: {

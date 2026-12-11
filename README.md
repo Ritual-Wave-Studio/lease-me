@@ -75,7 +75,7 @@ Variables de entorno de la API:
 | `MISSION_STEP_MS` | Pausa entre eventos de la misión, para poder seguirla en pantalla. Por omisión 250. |
 | `POIS` | Con `none` no consulta lugares cercanos. |
 | `SAFETY` | Con `none` las cartas salen sin seguridad. |
-| `JACOBS_MCP_URL`, `JACOBS_MCP_TOKEN` | Con las dos, los anuncios salen del investigador y no del catálogo de muestra. Se buscan hasta 10 colonias por misión, mitad en la zona dorada y mitad en la azul, de las colonias pobladas de toda la CDMX (las de más rentas primero). Se descartan los anuncios que dicen ser de otro estado. |
+| `JACOBS_MCP_URL`, `JACOBS_MCP_TOKEN` | Con las dos, los anuncios salen del investigador y no del catálogo de muestra. Se buscan hasta 10 colonias por misión, mitad en la zona dorada y mitad en la azul, de las colonias pobladas de toda la CDMX (las de más rentas primero). Se descartan los anuncios que dicen ser de otro estado. Lamudi y Trovit solo se consultan si los otros portales traen menos de 10 anuncios, y la página de un anuncio se lee solo si quedó dentro de tu tiempo máximo. |
 | `GEOCODER` | Con `none` no ubica por dirección: todo anuncio real queda cerca del centro de su colonia. |
 | `LISTINGS_FACEBOOK` | Con `1` suma Facebook Marketplace como quinta fuente. |
 | `MISSION_TIMEOUT_MS` | Plazo de la misión. Por omisión 120000 con la muestra y 480000 con el investigador. |

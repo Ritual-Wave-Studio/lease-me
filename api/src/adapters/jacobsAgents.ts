@@ -212,7 +212,7 @@ export function jacobsAgents(opts: {
   const originals = new Map<string, Original>();
 
   const source: ListingSource = {
-    label: `Jacobs (Inmuebles24, Lamudi, Vivanuncios y Pincali; ${opts.geocoder ? "ubicación por dirección cuando el anuncio la trae, si no" : "ubicación"} aproximada por colonia)`,
+    label: `Jacobs (Inmuebles24, Vivanuncios y Pincali, con Lamudi y Trovit de reserva; ${opts.geocoder ? "ubicación por dirección cuando el anuncio la trae, si no" : "ubicación"} aproximada por colonia)`,
     maxColonias: opts.maxColonias ?? MAX_COLONIAS,
     colonias: () => opts.colonias,
 
