@@ -2,8 +2,9 @@ import type { MissionEvent, Poi, Zones } from "@leaseme/shared";
 import { describe, expect, it } from "vitest";
 import { memoryStore } from "../src/adapters/memoryStore";
 import { circle } from "../src/geo";
+import { cardDetails, readCardDetail } from "../src/mission/detail";
 import { runMission, type MissionDeps } from "../src/mission/runner";
-import type { Colonia, RouteQuery, SourceListing } from "../src/ports";
+import type { Colonia, ListingArchive, RouteQuery, SourceListing } from "../src/ports";
 import { anchors, criteria, sample } from "./helpers";
 
 const NARVARTE: Colonia = { name: "Narvarte Poniente", alcaldia: "Benito Juárez", lat: 19.39, lng: -99.16 };
@@ -338,6 +339,258 @@ describe("runMission", () => {
     expect(ofType(events, "card_ready")[0].payload.card.listing.deposit).toBe(12345);
   });
 
+  it("si el usuario pide evitar colonias muy violentas, no busca en las de incidencia alta", async () => {
+    const MOVIDA: Colonia = { ...NARVARTE, name: "Movida", highCrime: true };
+    const searched: string[] = [];
+    const source = {
+      label: "prueba",
+      colonias: () => [NARVARTE, MOVIDA],
+      search: async (c: Colonia) => {
+        searched.push(c.name);
+        return [sample({ colonia: c.name })];
+      },
+    };
+    const store = memoryStore();
+    const base: MissionDeps = {
+      store,
+      source,
+      routes: { label: "fijo", route: async (q) => (q.mode === "car" ? { minutes: carMinutes(q), freeFlowMinutes: 20 } : { minutes: 12 }) },
+      pois: { label: "fijo", near: async (points) => points.map(() => [poi]) },
+      zones: { zones: async () => zones },
+    };
+    store.create({ missionId: "a", anchors, criteria: { ...criteria, avoidHighCrime: true } });
+    await runMission(base, { missionId: "a", anchors, criteria: { ...criteria, avoidHighCrime: true } });
+    expect(searched).toEqual(["Narvarte Poniente"]);
+    searched.length = 0;
+    store.create({ missionId: "b", anchors, criteria });
+    await runMission(base, { missionId: "b", anchors, criteria });
+    expect(searched.sort()).toEqual(["Movida", "Narvarte Poniente"]);
+  });
+
+  describe("primero lo guardado", () => {
+    const A: Colonia = { ...NARVARTE, name: "A" };
+    const B: Colonia = { ...NARVARTE, name: "B", lng: -99.161 };
+    const C: Colonia = { ...NARVARTE, name: "C", lng: -99.159 };
+    function cachedSetup(perColonia: Record<string, number>, cached: string[], crit = criteria, over: Partial<MissionDeps> = {}) {
+      const searched: string[] = [];
+      const store = memoryStore();
+      const deps: MissionDeps = {
+        store,
+        source: {
+          label: "con caché",
+          maxColonias: 1,
+          colonias: () => [A, B, C],
+          cachedAmong: async (list) => list.map((c) => cached.includes(c.name)),
+          search: async (c) => {
+            searched.push(c.name);
+            return Array.from({ length: perColonia[c.name] ?? 0 }, (_, i) => sample({ id: `${c.name}-${i}`, colonia: c.name }));
+          },
+        },
+        routes: { label: "fijo", route: async (q) => (q.mode === "car" ? { minutes: carMinutes(q), freeFlowMinutes: 20 } : { minutes: 12 }) },
+        pois: { label: "fijo", near: async (points) => points.map(() => [poi]) },
+        zones: { zones: async () => zones },
+        ...over,
+      };
+      const record = { missionId: "c1", anchors, criteria: crit };
+      store.create(record);
+      return { run: () => runMission(deps, record).then(() => store.events("c1")), searched };
+    }
+
+    it("si lo guardado alcanza, trae todo lo guardado de la zona y no busca colonias nuevas", async () => {
+      const { run, searched } = cachedSetup({ A: 15, B: 15, C: 5 }, ["A", "B"]);
+      const events = await run();
+      expect(searched.sort()).toEqual(["A", "B"]);
+      expect(ofType(events, "card_ready")).toHaveLength(30);
+    });
+
+    it("no busca colonias nuevas donde ya se vio que nada entra en el presupuesto", async () => {
+      const archive: ListingArchive = {
+        record: async () => {},
+        priceFloor: async (list) => list.map((c) => (c.name === "B" ? { min: criteria.maxPrice + 5000, count: 10 } : null)),
+      };
+      const { run, searched } = cachedSetup({ A: 5, B: 5, C: 5 }, ["A"], criteria, { archive });
+      const events = await run();
+      expect(searched).toEqual(["A", "C"]);
+      expect(ofType(events, "agent_status").some((e) => /B/.test(e.payload.note ?? "") && /presupuesto/.test(e.payload.note ?? ""))).toBe(true);
+    });
+
+    it("con pocos anuncios vistos, o si el archivo falla, la colonia sí se busca", async () => {
+      const few: ListingArchive = { record: async () => {}, priceFloor: async (list) => list.map(() => ({ min: 1e6, count: 2 })) };
+      expect((await (async () => { const s = cachedSetup({ A: 5, B: 5 }, ["A"], criteria, { archive: few }); await s.run(); return s.searched; })())).toEqual(["A", "B"]);
+      const broken: ListingArchive = { record: async () => { throw new Error("x"); }, priceFloor: async () => { throw new Error("x"); } };
+      const s2 = cachedSetup({ A: 5, B: 5 }, ["A"], criteria, { archive: broken, log: () => {} });
+      await s2.run();
+      expect(s2.searched).toEqual(["A", "B"]);
+    });
+
+    it("guarda en el archivo cada anuncio que encuentra, con su colonia", async () => {
+      const saved: [string, string[]][] = [];
+      const archive: ListingArchive = {
+        record: async (items, colonia) => void saved.push([colonia.name, items.map((i) => i.listing.id)]),
+        priceFloor: async (list) => list.map(() => null),
+      };
+      const { run } = cachedSetup({ A: 2, B: 1 }, ["A"], criteria, { archive });
+      await run();
+      expect(saved).toEqual([["A", ["A-0", "A-1"]], ["B", ["B-0"]]]);
+    });
+
+    it("si lo guardado no alcanza, busca además colonias nuevas hasta el tope", async () => {
+      const { run, searched } = cachedSetup({ A: 5, B: 5, C: 5 }, ["A"]);
+      await run();
+      expect(searched).toEqual(["A", "B"]);
+    });
+
+    it("con buscar otras, busca colonias nuevas y no repite lo que ya vio", async () => {
+      const seenOnes = Array.from({ length: 25 }, (_, i) => `A-${i}`);
+      const { run, searched } = cachedSetup({ A: 25, B: 3 }, ["A"], { ...criteria, more: true, excludeListingIds: seenOnes });
+      const events = await run();
+      expect(searched).toEqual(["A", "B"]);
+      const ids = ofType(events, "card_ready").map((e) => e.payload.card.listing.id);
+      expect(ids.sort()).toEqual(["B-0", "B-1", "B-2"]);
+    });
+  });
+
+  it("dos pedidos del mismo detalle a la vez leen la página una sola vez", async () => {
+    const item = sample({ lat: 19.39 });
+    const details = cardDetails();
+    const { run } = setup([], { detailsOnDemand: true, details, source: { label: "x", colonias: () => [NARVARTE], search: async () => [item] } });
+    const [ready] = ofType(await run(), "card_ready");
+    let reads = 0;
+    const deps = { source: { label: "x", colonias: () => [], search: async () => [], enrich: async (items: SourceListing[]) => {
+      reads += 1;
+      await new Promise((r) => setTimeout(r, 5));
+      return items;
+    } }, details };
+    const [a, b] = await Promise.all([readCardDetail(deps, "m1", ready.payload.card.id), readCardDetail(deps, "m1", ready.payload.card.id)]);
+    expect(reads).toBe(1);
+    expect(a?.id).toBe(b?.id);
+  });
+
+  it("leer el detalle conserva la insignia de nuevo", async () => {
+    const item = sample({ lat: 19.39 });
+    const details = cardDetails();
+    const { run } = setup([], { detailsOnDemand: true, details, source: { label: "x", colonias: () => [NARVARTE], search: async () => [item] } });
+    const [ready] = ofType(await run(), "card_ready");
+    const entry = details.get("m1", ready.payload.card.id)!;
+    details.set("m1", ready.payload.card.id, { ...entry, card: { ...entry.card, isNew: true } });
+    const deps = { source: { label: "x", colonias: () => [], search: async () => [], enrich: async (items: SourceListing[]) => items }, details };
+    expect((await readCardDetail(deps, "m1", ready.payload.card.id))?.isNew).toBe(true);
+  });
+
+  it("no ofrece anuncios que alguien marcó como rentados", async () => {
+    const libre = sample();
+    const rentado = sample();
+    const { run } = setup([libre, rentado], { rented: { among: async (ids) => new Set(ids.filter((id) => id === rentado.listing.id)), mark: async () => {} } });
+    const ids = ofType(await run(), "card_ready").map((e) => e.payload.card.listing.id);
+    expect(ids).toEqual([libre.listing.id]);
+  });
+
+  it("con detalle bajo demanda no lee páginas en la misión; las lee al pedir el detalle de una carta", async () => {
+    const item = sample({ lat: 19.39 });
+    const seen: string[][] = [];
+    const details = cardDetails();
+    const { run } = setup([], {
+      detailsOnDemand: true,
+      details,
+      source: {
+        label: "con detalle",
+        colonias: () => [NARVARTE],
+        search: async () => [item],
+        enrich: async (items) => {
+          seen.push(items.map((i) => i.listing.id));
+          return items.map((i) => ({ ...i, listing: { ...i.listing, deposit: 12345 } }));
+        },
+      },
+    });
+    const events = await run();
+    expect(seen).toEqual([]);
+    const reader = ofType(events, "agent_status").filter((e) => e.agent === "reader" && e.payload.status === "done");
+    expect(reader[0].payload.note).toMatch(/al abrir/);
+    const [ready] = ofType(events, "card_ready");
+    expect(ready.payload.card.listing.deposit).toBeUndefined();
+
+    const deps = { source: { label: "x", colonias: () => [], search: async () => [], enrich: async (items: SourceListing[]) => {
+      seen.push(items.map((i) => i.listing.id));
+      return items.map((i) => ({ ...i, listing: { ...i.listing, deposit: 12345 } }));
+    } }, details };
+    const card = await readCardDetail(deps, "m1", ready.payload.card.id);
+    expect(seen).toEqual([[item.listing.id]]);
+    expect(card?.id).toBe(ready.payload.card.id);
+    expect(card?.listing.deposit).toBe(12345);
+    expect(card?.commutes).toEqual(ready.payload.card.commutes);
+    expect(card?.safety).toEqual(ready.payload.card.safety);
+    // La segunda vez ya está leída: no se vuelve a pagar.
+    await readCardDetail(deps, "m1", ready.payload.card.id);
+    expect(seen).toHaveLength(1);
+    expect(await readCardDetail(deps, "m1", "c-otra")).toBeNull();
+    expect(await readCardDetail(deps, "otra", ready.payload.card.id)).toBeNull();
+  });
+
+  it("el lector no gasta en anuncios que quedan fuera de tu tiempo máximo", async () => {
+    const cerca = sample({ lat: 19.39 });
+    const lejos = sample({ lat: 19.42 }); // 70 min en auto: fuera de zona
+    const seen: string[][] = [];
+    const { run } = setup([], {
+      source: {
+        label: "con detalle",
+        colonias: () => [NARVARTE],
+        search: async () => [cerca, lejos],
+        enrich: async (items) => {
+          seen.push(items.map((i) => i.listing.id));
+          return items;
+        },
+      },
+    });
+    const events = await run();
+    expect(seen).toEqual([[cerca.listing.id]]);
+    expect(ofType(events, "listing_discarded").map((e) => e.payload.listingId)).toEqual([lejos.listing.id]);
+  });
+
+  it("si el lector mueve el anuncio de lugar, vuelve a medir sus trayectos", async () => {
+    const item = sample({ lat: 19.39 });
+    const { run } = setup([], {
+      source: {
+        label: "reubica",
+        colonias: () => [NARVARTE],
+        search: async () => [item],
+        enrich: async (items) => items.map((i) => ({ ...i, listing: { ...i.listing, lat: 19.4 } })),
+      },
+    });
+    const events = await run();
+    const card = ofType(events, "card_ready")[0].payload.card;
+    expect(card.listing.lat).toBe(19.4);
+    expect(card.zone).toBe("blue"); // 40 min desde el nuevo punto
+  });
+
+  it("si falla volver a medir un anuncio movido, se queda donde estaba y lo descartado no reaparece", async () => {
+    const sale = sample({ lat: 19.39 });
+    const falla = sample({ lat: 19.39 });
+    let calls = 0;
+    const { run } = setup([], {
+      source: {
+        label: "reubica",
+        colonias: () => [NARVARTE],
+        search: async () => [sale, falla],
+        enrich: async (items) =>
+          items.map((i) => ({ ...i, listing: { ...i.listing, lat: i.listing.id === sale.listing.id ? 19.42 : 19.395 } })),
+      },
+      routes: {
+        label: "falla al remedir",
+        route: async (q) => {
+          const home = q.to.lat === anchors[0].lat ? q.from : q.to;
+          if (home.lat === 19.395 && ++calls > 0) throw new Error("ruta caída");
+          return q.mode === "car" ? { minutes: Math.round(25 + (home.lat - 19.39) * 1500), freeFlowMinutes: 20 } : { minutes: 12 };
+        },
+      },
+    });
+    const events = await run();
+    const cards = ofType(events, "card_ready").map((e) => e.payload.card);
+    const discarded = ofType(events, "listing_discarded").map((e) => e.payload.listingId);
+    expect(discarded).toEqual([sale.listing.id]);
+    expect(cards.map((c) => c.listing.id)).toEqual([falla.listing.id]);
+    expect(cards[0].listing.lat).toBe(19.39);
+  });
+
   it("si el lector falla, la misión sigue con lo que ya traía el anuncio y lo dice", async () => {
     const { run } = setup([sample()], {
       source: {
@@ -373,5 +626,84 @@ describe("runMission", () => {
       { listingId: bad.listing.id, title: "Reportado", status: "suspicious", reason: "Reporte de fraude." },
     ]);
     expect(ofType(events, "card_ready")).toHaveLength(1);
+  });
+
+  it("guardar el detalle de una misión ya olvidada no la revive ni echa a otra", () => {
+    const details = cardDetails(1);
+    const entry = { input: {} as never, card: { id: "c1" } as never, read: false };
+    details.remember("m1", entry.input, entry.card);
+    details.remember("m2", entry.input, entry.card);
+    details.set("m1", "c1", { ...entry, read: true });
+    expect(details.get("m1", "c1")).toBeUndefined();
+    expect(details.get("m2", "c1")).toBeDefined();
+  });
+
+  describe("refresco de las colonias doradas", () => {
+    const H = 3_600_000;
+    const at = (name: string, lng: number): Colonia => ({ ...NARVARTE, name, lng });
+    function refreshSetup(cols: Colonia[], ages: Record<string, number | null>, perColonia = 3) {
+      const refreshed: string[] = [];
+      const searched: string[] = [];
+      const store = memoryStore();
+      const deps: MissionDeps = {
+        store,
+        source: {
+          label: "con edades",
+          maxColonias: 2,
+          colonias: () => cols,
+          cachedAmong: async (list) => list.map((c) => (ages[c.name] ?? null) !== null),
+          cachedAges: async (list) => list.map((c) => ages[c.name] ?? null),
+          search: async (c, _crit, opts) => {
+            (opts?.refresh ? refreshed : searched).push(c.name);
+            const base = Array.from({ length: perColonia }, (_, i) => sample({ id: `${c.name}-${i}`, colonia: c.name }));
+            return opts?.refresh ? [...base, sample({ id: `${c.name}-nuevo`, colonia: c.name })] : base;
+          },
+        },
+        routes: { label: "fijo", route: async (q) => (q.mode === "car" ? { minutes: carMinutes(q), freeFlowMinutes: 20 } : { minutes: 12 }) },
+        pois: { label: "fijo", near: async (points) => points.map(() => [poi]) },
+        zones: { zones: async () => zones },
+      };
+      const record = { missionId: "r1", anchors, criteria };
+      store.create(record);
+      return { run: () => runMission(deps, record).then(() => store.events("r1")), refreshed, searched };
+    }
+
+    it("vuelve a buscar las doradas guardadas hace más de 24 h y marca como nuevo lo que no estaba", async () => {
+      const { run, refreshed } = refreshSetup([at("A", -99.16), at("B", -99.161)], { A: 30 * H, B: 10 * H });
+      const events = await run();
+      expect(refreshed).toEqual(["A"]);
+      const cards = ofType(events, "card_ready").map((e) => e.payload.card);
+      expect(cards.find((c) => c.listing.id === "A-nuevo")?.isNew).toBe(true);
+      expect(cards.filter((c) => c.isNew)).toHaveLength(1);
+      const notes = ofType(events, "agent_status").map((e) => e.payload.note ?? "");
+      expect(notes.some((n) => /novedades/.test(n))).toBe(true);
+      expect(notes.some((n) => /1 anuncio nuevo/.test(n))).toBe(true);
+    });
+
+    it("refresca a lo más 5 colonias y nunca las azules", async () => {
+      const gold = Array.from({ length: 7 }, (_, i) => at(`G${i}`, -99.16 + i * 0.0005));
+      const blue = at("Azul", -99.135);
+      const ages = Object.fromEntries([...gold, blue].map((c) => [c.name, 72 * H]));
+      const { run, refreshed } = refreshSetup([...gold, blue], ages);
+      await run();
+      expect(refreshed).toHaveLength(5);
+      expect(refreshed).not.toContain("Azul");
+    });
+
+    it("las doradas que no son de las primeras esperan 48 h", async () => {
+      const gold = Array.from({ length: 6 }, (_, i) => at(`G${i}`, -99.16 + i * 0.0005));
+      const ages = Object.fromEntries(gold.map((c) => [c.name, 30 * H]));
+      const { run, refreshed } = refreshSetup(gold, ages);
+      await run();
+      expect(refreshed.sort()).toEqual(["G0", "G1", "G2", "G3", "G4"].slice(0, refreshed.length));
+      expect(refreshed).not.toContain("G5");
+    });
+
+    it("la misión dice cuántas colonias de la zona exploró", async () => {
+      const { run } = refreshSetup([at("A", -99.16), at("B", -99.161), at("C", -99.159)], { A: 1 * H, B: null, C: null }, 3);
+      const events = await run();
+      expect(ofType(events, "mission_started")[0]!.payload).toMatchObject({ zoneColonias: 3 });
+      expect(ofType(events, "mission_done")[0]!.payload).toMatchObject({ colonias: 3 });
+    });
   });
 });

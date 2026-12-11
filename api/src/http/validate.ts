@@ -63,6 +63,13 @@ export function parseMinutes(ideal: unknown, max: unknown): { idealMin: number; 
   return { idealMin, maxMin };
 }
 
+function listingIds(v: unknown): string[] {
+  if (!Array.isArray(v) || v.length > 1000 || !v.every((id) => typeof id === "string" && id.length > 0 && id.length <= 200)) {
+    return fail("criteria.excludeListingIds debe ser una lista de hasta 1000 ids");
+  }
+  return v as string[];
+}
+
 export function parseCriteria(v: unknown): Criteria {
   if (!isObject(v)) return fail("criteria debe ser un objeto");
   if (!isObject(v.chips)) return fail("criteria.chips debe ser un objeto");
@@ -81,6 +88,13 @@ export function parseCriteria(v: unknown): Criteria {
     minM2: number(v.minM2, "criteria.minM2", 0, 1000),
     ...parseMinutes(v.idealMin, v.maxMin),
     chips,
+    ...(v.avoidHighCrime === undefined || v.avoidHighCrime === false
+      ? {}
+      : v.avoidHighCrime === true
+        ? { avoidHighCrime: true }
+        : fail("criteria.avoidHighCrime debe ser true o false")),
+    ...(v.more === true ? { more: true } : {}),
+    ...(v.excludeListingIds === undefined ? {} : { excludeListingIds: listingIds(v.excludeListingIds) }),
   };
 }
 

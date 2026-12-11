@@ -53,6 +53,14 @@ describe("Ficha", () => {
     expect(screen.getByRole("button", { name: "Terraza o jardín: apagado" })).toBeInTheDocument();
   });
 
+  it("la casilla de evitar colonias muy violentas empieza apagada y se puede encender", () => {
+    renderWithStore(<Ficha client={fakeClient()} />, base);
+    const box = screen.getByLabelText("Evitar colonias muy violentas") as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    fireEvent.click(box);
+    expect(readState().criteria.avoidHighCrime).toBe(true);
+  });
+
   it("el mapa conserva las anclas", () => {
     renderWithStore(<Ficha client={fakeClient()} />, base);
     expect(JSON.parse(screen.getByTestId("map").dataset.pins!)).toEqual([
@@ -76,6 +84,13 @@ describe("Ficha", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos lanzar la misión");
     expect(screen.getByTestId("step")).toHaveTextContent("ficha");
     expect(screen.getByRole("button", { name: "Lanzar misión" })).toBeEnabled();
+  });
+
+  it("si ya se acabaron las búsquedas del día, muestra el aviso del servidor", async () => {
+    const limit = Object.assign(new Error("Ya usaste tus 5 búsquedas de hoy. Vuelve mañana."), { status: 429 });
+    renderWithStore(<Ficha client={fakeClient({ startMission: vi.fn().mockRejectedValue(limit) })} />, base);
+    fireEvent.click(screen.getByRole("button", { name: "Lanzar misión" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ya usaste tus 5 búsquedas de hoy");
   });
 
   it.each([

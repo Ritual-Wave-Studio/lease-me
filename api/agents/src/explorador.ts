@@ -1,12 +1,14 @@
 // Explorador: sale a buscar anuncios con Jacobs. Una llamada por par (colonia, portal), en
 // tandas; cada respuesta se vuelve evento del front en cuanto llega. Decide: qué portales
-// (Facebook solo con centro), cuánto esperar a cada uno, cuándo sumar Trovit (< 10
+// (Facebook solo con centro), cuánto esperar a cada uno, cuándo sumar Lamudi y Trovit (< 10
 // anuncios) y cuándo parar (tope diario, o Jacobs caído 3 veces seguidas: cortacircuitos).
 import type { BuscarAnunciosOut, Filtros, JacobsAnuncio, JacobsError, Portal } from "./contrato-jacobs.ts";
 import type { ClienteJacobs } from "./jacobs.ts";
 
 export const MAX_COLONIAS = 6;
-export const PORTALES_BASE: Portal[] = ["inmuebles24", "lamudi", "vivanuncios", "pincali"];
+export const PORTALES_BASE: Portal[] = ["inmuebles24", "vivanuncios", "pincali"];
+/** Se suman solo si los portales base traen pocos: Lamudi va por una ruta ~6 veces más cara y Trovit repite. */
+export const PORTALES_RESERVA: Portal[] = ["lamudi", "trovit"];
 /** Plazo por portal en segundos (medido el 10-dic: Lamudi ~22 s por la ruta enrutada). */
 export const PLAZO_S: Record<Portal, number> = { inmuebles24: 25, lamudi: 40, vivanuncios: 25, pincali: 30, trovit: 30, facebook: 15 };
 export const MINIMO_ANTES_DE_TROVIT = 10;
@@ -98,8 +100,8 @@ export async function explorar(
 
   await correr(tareas);
   if (!parar() && r.anuncios.length < MINIMO_ANTES_DE_TROVIT) {
-    deps.emitir("agent_status", { status: "working", count: r.anuncios.length, note: `Llegaron ${r.anuncios.length} anuncios: se suma Trovit` });
-    await correr(plan.map((c) => ({ colonia: c, portal: "trovit" as Portal })));
+    deps.emitir("agent_status", { status: "working", count: r.anuncios.length, note: `Llegaron ${r.anuncios.length} anuncios: se suman Lamudi y Trovit` });
+    await correr(plan.flatMap((c) => PORTALES_RESERVA.map((portal) => ({ colonia: c, portal }))));
   }
   deps.emitir("agent_status", { status: "done", count: r.anuncios.length, note: `${r.anuncios.length} anuncios de ${consultas} consultas` });
   return r;

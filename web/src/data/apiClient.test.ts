@@ -64,6 +64,34 @@ describe("apiClient", () => {
     expect(new Headers(init?.headers).get("authorization")).toBe("Bearer tok");
   });
 
+  it("pide el detalle de una carta con la sesión y devuelve la carta", async () => {
+    const card = { id: "c-1" };
+    fetchMock.mockResolvedValueOnce(json({ card }));
+    const got = await createApiClient("https://api.test/", async () => "tok").getCardDetail!("m 1", "c-1");
+    expect(got).toEqual(card);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe("https://api.test/missions/m%201/cards/c-1/detail");
+    expect(init?.method).toBe("POST");
+    expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer tok");
+  });
+
+  it("si la API dice por qué no, el error lleva su mensaje y el código", async () => {
+    fetchMock.mockResolvedValueOnce(json({ error: "Ya usaste tus 5 búsquedas de hoy. Vuelve mañana." }, 429));
+    const error = await createApiClient("https://api.test").startMission(anchors, criteria).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe("Ya usaste tus 5 búsquedas de hoy. Vuelve mañana.");
+    expect((error as { status?: number }).status).toBe(429);
+  });
+
+  it("marca un anuncio como rentado con la sesión", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await createApiClient("https://api.test", async () => "tok").markRented!("l 1");
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe("https://api.test/listings/l%201/rented");
+    expect(init?.method).toBe("POST");
+    expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer tok");
+  });
+
   it("si no se puede leer la sesión da un error claro y no llama a la API", async () => {
     const client = createApiClient("https://api.test", async () => { throw new Error("almacenamiento"); });
     await expect(client.startMission(anchors, criteria)).rejects.toThrow("No se pudo leer la sesión");

@@ -394,6 +394,12 @@ input[type="range"] {
   background: var(--lime);
 }
 
+.chip--new {
+  background: var(--lime);
+  margin-left: 6px;
+  font-size: 0.75em;
+}
+
 .chip--must {
   background: var(--violet);
   color: #fff;

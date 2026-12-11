@@ -36,6 +36,7 @@ export function HandList({ cards, selectedId, liked = [], lang, onSelect }: Prop
                     <span className={`score score--${c.zone}`}>{c.match}</span>
                     <span>
                       <strong>{c.listing.title}</strong>
+                      {c.isNew && <span className="chip chip--new">{t(lang, "new_badge")}</span>}
                       <span className="muted small">
                         {c.listing.colonia} · {money(c.listing.price, lang)}
                         {liked.includes(c.id) && " · ♥"}

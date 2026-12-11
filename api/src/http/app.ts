@@ -7,8 +7,10 @@ import { montarMcp } from "../../mcp/src/montar.ts";
 import { crearServidorMcp } from "../../mcp/src/servidor.ts";
 import type { GastoDiario } from "../../mcp/src/servicio.ts";
 import { servicioMision } from "../mcp/servicio";
+import { readCardDetail } from "../mission/detail";
 import { runMission, type MissionDeps } from "../mission/runner";
 import type { MissionRecord } from "../ports";
+import { dailyLimits, subject } from "./limits";
 import { InvalidRequest, parseAnchors, parseBody, parseCriteria, parseMinutes } from "./validate";
 
 export interface AppDeps extends MissionDeps {
@@ -23,6 +25,8 @@ export interface AppDeps extends MissionDeps {
   mcp?: { tokens: string[]; gasto: GastoDiario };
   /** Si está, lanzar una misión pide una sesión válida (Authorization: Bearer). */
   requireUser?: (token: string) => Promise<boolean>;
+  /** Misiones por usuario al día y en total al día. Sin esto, sin topes. */
+  limits?: { perUser: number; perDay: number };
 }
 
 const HEARTBEAT_MS = 15_000;
@@ -31,7 +35,8 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 /** La API de Lease.me: zonas, misiones, eventos en vivo y repetición. */
 export function buildApp(deps: AppDeps): FastifyInstance {
-  const app = Fastify({ logger: deps.logger ?? false, bodyLimit: 64 * 1024 });
+  // En Railway todo llega por su proxy interno: se confía solo en direcciones privadas y se toma la IP que él agrega.
+  const app = Fastify({ logger: deps.logger ?? false, bodyLimit: 64 * 1024, trustProxy: "127.0.0.1/8,::1/128,10.0.0.0/8,100.64.0.0/10,172.16.0.0/12,192.168.0.0/16,fd00::/8" });
   const { store } = deps;
   const maxRunning = deps.maxRunning ?? 10;
   const replayMaxGapMs = deps.replayMaxGapMs ?? 1500;
@@ -78,6 +83,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
 
   // Un reintento con la misma llave (cabecera Idempotency-Key) devuelve la misión ya lanzada.
   const launched = new Map<string, string>();
+  const limits = deps.limits ? dailyLimits(deps.limits) : null;
 
   app.post("/missions", async (request, reply) => {
     let user = "";
@@ -93,8 +99,23 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     const known = key ? launched.get(key) : undefined;
     if (known && store.has(known)) return { missionId: known };
     const body = parseBody(request.body);
-    const missionId = launch(parseAnchors(body.anchors), parseCriteria(body.criteria));
+    const criteriaIn = parseCriteria(body.criteria);
+    const anchorsIn = parseAnchors(body.anchors);
+    // Con sesión cuenta por usuario; sin ella, por dirección IP.
+    const who = (user && subject(user)) || user || `ip:${request.ip}`;
+    if (limits) {
+      const taken = limits.take(who);
+      if (taken !== "ok") {
+        const error =
+          taken === "user"
+            ? `Ya usaste tus ${deps.limits!.perUser} búsquedas de hoy. Vuelve mañana.`
+            : "Se alcanzó el límite de búsquedas de hoy para todos. Vuelve mañana.";
+        return reply.code(429).send({ error });
+      }
+    }
+    const missionId = launch(anchorsIn, criteriaIn);
     if (!missionId) {
+      limits?.give(who); // no arrancó: no cuenta como búsqueda del día
       return reply.code(429).send({ error: "Hay demasiadas misiones en curso. Intenta en un momento." });
     }
     if (key) {
@@ -107,6 +128,34 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.get("/missions/:id", async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
     const result = store.result(request.params.id);
     return result ?? reply.code(404).send({ error: "No existe esa misión" });
+  });
+
+  /** Completa una carta con la página de su anuncio. Cuesta, así que pide sesión igual que lanzar. */
+  app.post(
+    "/missions/:id/cards/:cardId/detail",
+    async (request: FastifyRequest<{ Params: { id: string; cardId: string } }>, reply) => {
+      if (deps.requireUser) {
+        const m = /^Bearer\s+(.+)$/i.exec(request.headers.authorization ?? "");
+        const ok = m ? await deps.requireUser(m[1].trim()).catch(() => false) : false;
+        if (!ok) return reply.code(401).send({ error: "Inicia sesión para ver el detalle." });
+      }
+      const card = await readCardDetail(missionDeps, request.params.id, request.params.cardId);
+      return card ? { card } : reply.code(404).send({ error: "No existe esa carta" });
+    },
+  );
+
+  /** "Ya se rentó": el anuncio deja de ofrecerse a todos. */
+  app.post("/listings/:id/rented", async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
+    if (!deps.rented) return reply.code(404).send({ error: "No disponible" });
+    if (deps.requireUser) {
+      const m = /^Bearer\s+(.+)$/i.exec(request.headers.authorization ?? "");
+      const ok = m ? await deps.requireUser(m[1].trim()).catch(() => false) : false;
+      if (!ok) return reply.code(401).send({ error: "Inicia sesión para marcarlo." });
+    }
+    const id = request.params.id;
+    if (id.length === 0 || id.length > 200) return reply.code(400).send({ error: "Id no válido" });
+    await deps.rented.mark(id);
+    return reply.code(204).send();
   });
 
   /** Abre un SSE. Devuelve cómo escribir un evento y cómo saber si el cliente sigue ahí. */
