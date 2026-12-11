@@ -1,0 +1,122 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import demo from "@leaseme/fixtures";
+import type { Anchor, Criteria, MissionEvent } from "@leaseme/shared";
+import { createApiClient } from "./apiClient";
+
+class FakeEventSource {
+  static instances: FakeEventSource[] = [];
+  onmessage: ((e: { data: string }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  closed = false;
+  url: string;
+  constructor(url: string) {
+    this.url = url;
+    FakeEventSource.instances.push(this);
+  }
+  close() {
+    this.closed = true;
+  }
+  emit(data: unknown) {
+    this.onmessage?.({ data: typeof data === "string" ? data : JSON.stringify(data) });
+  }
+}
+
+const anchors = demo.anchors as Anchor[];
+const criteria = demo.criteria as Criteria;
+const events = demo.events as MissionEvent[];
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+describe("apiClient", () => {
+  const fetchMock = vi.fn<typeof fetch>();
+
+  beforeEach(() => {
+    FakeEventSource.instances = [];
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("EventSource", FakeEventSource);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("pide las zonas con anclas, ideal y máximo", async () => {
+    fetchMock.mockResolvedValue(json(demo.zones));
+    const zones = await createApiClient("https://api.test").getZones(anchors, 30, 45);
+    expect(zones).toEqual(demo.zones);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.test/zones");
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(init?.body as string)).toEqual({ anchors, idealMin: 30, maxMin: 45 });
+  });
+
+  it("inicia la misión con anclas y ficha", async () => {
+    fetchMock.mockResolvedValue(json({ missionId: "m1" }));
+    const res = await createApiClient("https://api.test/").startMission(anchors, criteria);
+    expect(res).toEqual({ missionId: "m1" });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.test/missions");
+    expect(JSON.parse(init?.body as string)).toEqual({ anchors, criteria });
+  });
+
+  it("lee el resultado de la misión", async () => {
+    fetchMock.mockResolvedValue(json(demo.result));
+    expect(await createApiClient("https://api.test").getResult("m1")).toEqual(demo.result);
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.test/missions/m1");
+  });
+
+  it("rechaza con el status cuando la API responde con error", async () => {
+    fetchMock.mockResolvedValue(json({ error: "boom" }, 503));
+    await expect(createApiClient("https://api.test").getResult("m1")).rejects.toThrow("503");
+  });
+
+  it("abre el stream de eventos, o el de repetición", () => {
+    const client = createApiClient("https://api.test");
+    client.streamEvents("m1", () => {}, () => {});
+    client.streamEvents("m1", () => {}, () => {}, { replay: true });
+    expect(FakeEventSource.instances.map((s) => s.url)).toEqual([
+      "https://api.test/missions/m1/events",
+      "https://api.test/missions/m1/replay",
+    ]);
+  });
+
+  it("entrega cada evento e ignora los mensajes que no son JSON", () => {
+    const seen: MissionEvent[] = [];
+    createApiClient("https://api.test").streamEvents("m1", (e) => seen.push(e), () => {});
+    const source = FakeEventSource.instances[0];
+    source.emit(events[0]);
+    source.emit("esto no es json");
+    source.emit(events[1]);
+    expect(seen).toEqual([events[0], events[1]]);
+  });
+
+  it("guarda los eventos durante la pausa y los entrega al continuar", () => {
+    const seen: MissionEvent[] = [];
+    const stream = createApiClient("https://api.test").streamEvents("m1", (e) => seen.push(e), () => {});
+    const source = FakeEventSource.instances[0];
+    stream.pause();
+    source.emit(events[0]);
+    source.emit(events[1]);
+    expect(seen).toEqual([]);
+    stream.resume();
+    expect(seen).toEqual([events[0], events[1]]);
+  });
+
+  it("avisa una sola vez cuando se cae la conexión y cierra", () => {
+    const errors: string[] = [];
+    createApiClient("https://api.test").streamEvents("m1", () => {}, (m) => errors.push(m));
+    const source = FakeEventSource.instances[0];
+    source.onerror?.();
+    source.onerror?.();
+    expect(errors).toEqual(["connection_lost"]);
+    expect(source.closed).toBe(true);
+  });
+
+  it("cierra el stream al terminar la misión y no reporta error después", () => {
+    const errors: string[] = [];
+    createApiClient("https://api.test").streamEvents("m1", () => {}, (m) => errors.push(m));
+    const source = FakeEventSource.instances[0];
+    source.emit(events[events.length - 1]);
+    expect(source.closed).toBe(true);
+    source.onerror?.();
+    expect(errors).toEqual([]);
+  });
+});
