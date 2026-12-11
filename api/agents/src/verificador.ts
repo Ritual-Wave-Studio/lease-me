@@ -1,5 +1,5 @@
 // Verificador: decide qué anuncio es duplicado o sospechoso, con razón citada.
-// Reglas, en orden: (1) duplicado entre portales (misma colonia y precio, m² a ±2,
+// Reglas, en orden: (1) duplicado entre portales o republicado en el mismo (misma colonia y precio, m² a ±2,
 // descripción o título muy parecidos) — se queda el portal de mayor prioridad;
 // (2) precio < 60 % de la mediana; (3) frase de riesgo en la descripción;
 // (4) reporte de fraude que trae Jacobs (solo anuncios con teléfono). Si las señales
@@ -33,7 +33,7 @@ function jaccard(a: string, b: string): number {
 const rango = (a: JacobsAnuncio) => { const i = PRIORIDAD.indexOf(a.source); return i < 0 ? 99 : i; };
 
 function esDuplicado(a: JacobsAnuncio, b: JacobsAnuncio): boolean {
-  if (a.source === b.source || norm(a.colonia) !== norm(b.colonia) || a.price === null || a.price !== b.price) return false;
+  if (id(a) === id(b) || norm(a.colonia) !== norm(b.colonia) || a.price === null || a.price !== b.price) return false;
   if (a.m2 !== null && b.m2 !== null && Math.abs(a.m2 - b.m2) > 2) return false;
   const textoA = a.description ?? a.title ?? "";
   const textoB = b.description ?? b.title ?? "";

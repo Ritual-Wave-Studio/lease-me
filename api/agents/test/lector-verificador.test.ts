@@ -56,6 +56,13 @@ test("duplicado entre portales: se queda el de mayor prioridad", async () => {
   assert.equal(r.descartados[0].status, "duplicate");
 });
 
+test("el mismo depa publicado dos veces en el mismo portal es duplicado", async () => {
+  const d = "Hermoso depto con balcon y vista al parque en Roma Norte";
+  const r = await verificar([a({ sourceId: "A", description: d }), a({ sourceId: "B", description: d })], { "Roma Norte": 20000 }, { jacobs: jacobs(), emitir: () => {} });
+  assert.equal(r.checks.get("inmuebles24:A")!.status, "ok");
+  assert.equal(r.checks.get("inmuebles24:B")!.status, "duplicate");
+});
+
 test("precio muy abajo de la mediana es sospechoso", async () => {
   const r = await verificar([a({ price: 10000 })], { "Roma Norte": 20000 }, { jacobs: jacobs(), emitir: () => {} });
   assert.equal(r.checks.get("inmuebles24:1")!.status, "suspicious");
