@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mis depas</title>
+  <script src="/__deska/sdk.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Mis depas</h1>
+    <span class="count" id="count"></span>
+    <button type="button" class="undo" id="undo" hidden>Deshacer</button>
+  </header>
+  <nav class="tabs" id="tabs" aria-label="Filtrar">
+    <button type="button" data-filter="todos" aria-pressed="true">Todos</button>
+    <button type="button" data-filter="me_gusta" aria-pressed="false">Me gusta</button>
+    <button type="button" data-filter="visitar" aria-pressed="false">Visitar</button>
+    <button type="button" data-filter="descartado" aria-pressed="false">Descartados</button>
+  </nav>
+  <p class="note" id="mcp-off" hidden>Los agentes no pueden usar este panel: activa su MCP en el Marketplace.</p>
+  <main id="list" class="list"></main>
+  <template id="empty">
+    <div class="empty">
+      <p><strong>Aún no hay candidatos.</strong></p>
+      <p>Pídele a un agente en una tarea: “Corre la misión de Leaseme y agrega las cartas a Mis depas”.</p>
+    </div>
+  </template>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
