@@ -1,13 +1,10 @@
-import { comparablePrice, medianFor, type Discarded } from "@leaseme/shared";
-import type { SourceListing } from "../ports";
+import { comparablePrice, medianFor } from "@leaseme/shared";
+import type { Issue, SourceListing } from "../ports";
+
+export type { Issue };
 
 const SUSPICIOUS_BELOW = 0.6; // menos del 60% de la mediana
 const ADVANCE_PAYMENT = /antes de (la )?visita|antes de visitar|anticipo/i;
-
-export interface Issue {
-  status: Extract<Discarded["status"], "suspicious" | "duplicate">;
-  reason: string;
-}
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 

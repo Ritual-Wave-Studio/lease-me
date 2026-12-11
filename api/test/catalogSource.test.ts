@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { catalogSource } from "../src/adapters/catalogSource";
+import { criteria } from "./helpers";
 
 const source = catalogSource();
 
 async function all() {
-  const lists = await Promise.all(source.colonias().map((c) => source.search(c)));
+  const lists = await Promise.all(source.colonias().map((c) => source.search(c, criteria)));
   return lists.flat();
 }
 
@@ -23,7 +24,7 @@ describe("catalogSource", () => {
 
   it("cada colonia trae al menos 5 anuncios, suyos y con datos completos", async () => {
     for (const colonia of source.colonias()) {
-      const found = await source.search(colonia);
+      const found = await source.search(colonia, criteria);
       expect(found.length).toBeGreaterThanOrEqual(5);
       for (const { listing } of found) {
         expect(listing.colonia).toBe(colonia.name);

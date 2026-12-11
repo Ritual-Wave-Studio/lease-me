@@ -22,6 +22,7 @@ import type {
   PoiProvider,
   RouteProvider,
   SourceListing,
+  Verifier,
   ZoneProvider,
 } from "../ports";
 import { buildCard, chipFacts, CHIP_LABEL } from "./card";
@@ -37,6 +38,8 @@ export interface MissionDeps {
   routes: RouteProvider;
   pois: PoiProvider;
   zones: ZoneProvider;
+  /** Verificador a usar. Sin uno, las reglas locales de duplicados y sospechosos. */
+  verifier?: Verifier;
   now?: () => number;
   /** Pausa antes de cada evento, para que la misión se pueda seguir en pantalla. */
   pace?: () => Promise<void>;
@@ -126,9 +129,11 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
   const work = async () => {
     // Orquestador: qué colonias tocan las zonas.
     const zones = await deps.zones.zones(anchors, criteria.idealMin, criteria.maxMin);
-    const colonias = source
-      .colonias()
-      .filter((c) => inMultiPolygon(c, zones.gold) || inMultiPolygon(c, zones.blue));
+    const all = source.colonias();
+    const colonias = [
+      ...all.filter((c) => inMultiPolygon(c, zones.gold)),
+      ...all.filter((c) => !inMultiPolygon(c, zones.gold) && inMultiPolygon(c, zones.blue)),
+    ].slice(0, source.maxColonias ?? all.length);
     await emit({ agent: "orchestrator", type: "mission_started", payload: { colonias: colonias.map((c) => c.name) } });
     if (colonias.length === 0) {
       await status("orchestrator", "done", 0, "Tus zonas no tocan ninguna colonia donde sé buscar. Prueba subir el trayecto máximo o mover un lugar.");
@@ -139,8 +144,7 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
 
     // Explorador: lee todo lo de cada colonia y se queda con lo que cumple lo básico.
     await status("explorer", "working", 0, `Buscando en ${plural(colonias.length, "colonia", "colonias")}. Fuente: ${source.label}.`);
-    const byColonia: SourceListing[][] = [];
-    for (const colonia of colonias) byColonia.push(await source.search(colonia));
+    const byColonia = await Promise.all(colonias.map((colonia) => source.search(colonia, criteria)));
     const read = byColonia.flat();
     const fits = (item: SourceListing) =>
       item.listing.beds >= criteria.beds &&
@@ -148,7 +152,7 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
       item.listing.m2 >= criteria.minM2 &&
       comparablePrice(item.listing) <= criteria.maxPrice;
     const fitting = interleave(byColonia.map((group) => group.filter(fits)));
-    const candidates = fitting.slice(0, deps.maxCandidates ?? DEFAULT_MAX_CANDIDATES);
+    let candidates = fitting.slice(0, deps.maxCandidates ?? DEFAULT_MAX_CANDIDATES);
     for (const [i, item] of candidates.entries()) {
       const { id, source: portal, title } = item.listing;
       await emit({ agent: "explorer", type: "listing_found", payload: { listingId: id, source: portal, title } });
@@ -162,13 +166,23 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
         (fitting.length > candidates.length ? ` Sigo con ${candidates.length} de ${fitting.length}.` : ""),
     );
 
-    // Lector: los datos y sus citas ya vienen del buscador.
+    // Lector: completa el detalle de los candidatos, si el buscador sabe hacerlo.
     await status("reader", "working", 0, "Leyendo cada anuncio y guardando la cita de cada dato.");
-    await status("reader", "done", candidates.length, "Lo que un anuncio no dice queda como pregunta para el mensaje.");
+    let readerNote = "Lo que un anuncio no dice queda como pregunta para el mensaje.";
+    if (source.enrich) {
+      try {
+        const detailed = await source.enrich(candidates);
+        if (detailed.length === candidates.length) candidates = detailed;
+      } catch (error) {
+        deps.log?.(error);
+        readerNote = "No se pudo leer el detalle de los anuncios: lo que falta queda como pregunta para el mensaje.";
+      }
+    }
+    await status("reader", "done", candidates.length, readerNote);
 
     // Verificador: duplicados y sospechosos, contra todo lo leído.
     await status("verifier", "working", 0, "Comparando precios contra la mediana y buscando duplicados.");
-    const { unique, issues } = verify(read);
+    const { unique, issues } = deps.verifier ? await deps.verifier.verify(read) : verify(read);
     const verified: SourceListing[] = [];
     for (const item of candidates) {
       const issue = issues.get(item.listing.id);

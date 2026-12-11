@@ -36,8 +36,23 @@ export interface ListingSource {
   readonly label: string;
   /** Colonias donde este buscador sabe buscar. */
   colonias(): Colonia[];
-  /** Todos los anuncios de renta de una colonia, sin filtrar. */
-  search(colonia: Colonia): Promise<SourceListing[]>;
+  /** Tope de colonias por misión, cuando cada búsqueda cuesta tiempo o dinero. */
+  readonly maxColonias?: number;
+  /** Los anuncios de renta de una colonia. La ficha sirve para acotar la búsqueda; el filtro final lo hace la misión. */
+  search(colonia: Colonia, criteria: Criteria): Promise<SourceListing[]>;
+  /** Lector: completa el detalle de los candidatos. Devuelve la misma lista, en el mismo orden. */
+  enrich?(items: SourceListing[]): Promise<SourceListing[]>;
+}
+
+export interface Issue {
+  status: "suspicious" | "duplicate";
+  reason: string;
+}
+
+export interface Verifier {
+  readonly label: string;
+  /** Revisa todo lo leído: qué queda como único y qué sale, con su razón. */
+  verify(read: SourceListing[]): Promise<{ unique: SourceListing[]; issues: Map<string, Issue> }>;
 }
 
 export interface RouteEstimate {
