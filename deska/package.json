@@ -1,0 +1,10 @@
+{
+  "name": "@leaseme/deska",
+  "private": true,
+  "type": "module",
+  "description": "Panel \"Mis depas\" para Deska y el script que lleva las cartas de una misión al panel.",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "mision": "node scripts/mision.js"
+  }
+}

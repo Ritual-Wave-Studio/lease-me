@@ -1,8 +1,7 @@
-import * as maplibregl from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
-import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import type * as maplibregl from "maplibre-gl";
 import { useEffect, useRef } from "react";
 import type { Zones } from "@leaseme/shared";
+import { mapConfig } from "../map/mapConfig";
 
 export interface MapPin {
   id: string;
@@ -26,17 +25,31 @@ export interface MapViewProps {
   onPinClick?: (id: string) => void;
 }
 
-maplibregl.setWorkerUrl(workerUrl);
-
 /** Fondo liso, para demos sin red: VITE_MAP_STYLE=blank. */
 const BLANK_STYLE: maplibregl.StyleSpecification = {
   version: 8,
   sources: {},
   layers: [{ id: "bg", type: "background", paint: { "background-color": "#EFEDE6" } }],
 };
-const configured = import.meta.env.VITE_MAP_STYLE as string | undefined;
-const STYLE: string | maplibregl.StyleSpecification =
-  configured === "blank" ? BLANK_STYLE : (configured ?? "https://tiles.openfreemap.org/styles/positron");
+const CONFIG = mapConfig(import.meta.env as Record<string, string | undefined>);
+
+type MapLib = typeof maplibregl;
+
+/** Carga la biblioteca de mapa que toca: Mapbox con token, MapLibre sin él. Las dos tienen la misma API para lo que usamos. */
+async function loadLib(): Promise<MapLib> {
+  if (CONFIG.provider === "mapbox") {
+    const [{ default: mapboxgl }] = await Promise.all([import("mapbox-gl"), import("mapbox-gl/dist/mapbox-gl.css")]);
+    mapboxgl.accessToken = CONFIG.token;
+    return mapboxgl as unknown as MapLib;
+  }
+  const [lib, worker] = await Promise.all([
+    import("maplibre-gl"),
+    import("maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"),
+    import("maplibre-gl/dist/maplibre-gl.css"),
+  ]);
+  lib.setWorkerUrl(worker.default);
+  return lib;
+}
 const CDMX: [number, number] = [-99.1332, 19.4326];
 const GOLD = "#F5B83D";
 const BLUE = "#3D7BF5";
@@ -89,6 +102,7 @@ export function MapView(props: MapViewProps) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markers = useRef<maplibregl.Marker[]>([]);
+  const libRef = useRef<MapLib | null>(null);
   const latest = useRef(props);
   latest.current = props;
 
@@ -96,31 +110,42 @@ export function MapView(props: MapViewProps) {
   const focusKey = focus ? `${focus.lat},${focus.lng},${focus.zoom}` : "";
 
   useEffect(() => {
-    let map: maplibregl.Map;
-    try {
-      map = new maplibregl.Map({
-        container: container.current!,
-        style: STYLE,
-        center: CDMX,
-        zoom: 11,
-        attributionControl: { compact: true },
+    let map: maplibregl.Map | null = null;
+    let gone = false;
+    void loadLib()
+      .then((lib) => {
+        if (gone || !container.current) return;
+        libRef.current = lib;
+        try {
+          map = new lib.Map({
+            container: container.current,
+            style: CONFIG.style === "blank" ? BLANK_STYLE : CONFIG.style,
+            center: CDMX,
+            zoom: 11,
+            attributionControl: CONFIG.provider === "mapbox" ? undefined : { compact: true },
+          });
+        } catch {
+          // Sin WebGL no hay mapa, pero el panel lateral sigue funcionando.
+          return;
+        }
+        const m = map;
+        m.addControl(new lib.NavigationControl({ showCompass: false }), "top-left");
+        m.on("load", () => {
+          addLayers(m);
+          mapRef.current = m;
+          draw(m, latest.current);
+          const f = latest.current.focus;
+          if (f) m.jumpTo({ center: [f.lng, f.lat], zoom: f.zoom });
+        });
+        m.on("click", (e) => latest.current.onMapClick?.({ lat: e.lngLat.lat, lng: e.lngLat.lng }));
+      })
+      .catch(() => {
+        // Sin biblioteca de mapa (red caída): el panel lateral sigue funcionando.
       });
-    } catch {
-      // Sin WebGL no hay mapa, pero el panel lateral sigue funcionando.
-      return;
-    }
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
-    map.on("load", () => {
-      addLayers(map);
-      mapRef.current = map;
-      draw(map, latest.current);
-      const f = latest.current.focus;
-      if (f) map.jumpTo({ center: [f.lng, f.lat], zoom: f.zoom });
-    });
-    map.on("click", (e) => latest.current.onMapClick?.({ lat: e.lngLat.lat, lng: e.lngLat.lng }));
     return () => {
+      gone = true;
       mapRef.current = null;
-      map.remove();
+      map?.remove();
     };
   }, []);
 
@@ -136,7 +161,7 @@ export function MapView(props: MapViewProps) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    drawPins(map, markers.current, latest.current);
+    drawPins(map, libRef.current!, markers.current, latest.current);
   }, [pins]);
 
   function draw(map: maplibregl.Map, p: MapViewProps) {
@@ -151,13 +176,13 @@ export function MapView(props: MapViewProps) {
         : [],
     );
     set("routes", (p.routes ?? []).flatMap((r) => feature(r)));
-    drawPins(map, markers.current, p);
+    drawPins(map, libRef.current!, markers.current, p);
   }
 
   return <div ref={container} className="map" role="application" aria-label="Mapa" />;
 }
 
-function drawPins(map: maplibregl.Map, markers: maplibregl.Marker[], p: MapViewProps) {
+function drawPins(map: maplibregl.Map, lib: MapLib, markers: maplibregl.Marker[], p: MapViewProps) {
   for (const m of markers.splice(0)) m.remove();
   for (const pin of p.pins) {
     const el = document.createElement("button");
@@ -169,6 +194,6 @@ function drawPins(map: maplibregl.Map, markers: maplibregl.Marker[], p: MapViewP
       e.stopPropagation();
       p.onPinClick?.(pin.id);
     });
-    markers.push(new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([pin.lng, pin.lat]).addTo(map));
+    markers.push(new lib.Marker({ element: el, anchor: "bottom" }).setLngLat([pin.lng, pin.lat]).addTo(map));
   }
 }

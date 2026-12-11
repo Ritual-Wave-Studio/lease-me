@@ -1,10 +1,8 @@
-import { circleZones } from "./adapters/circleZones";
-import { estimateRoutes } from "./adapters/estimateRoutes";
 import { memoryStore } from "./adapters/memoryStore";
 import { overpassPois } from "./adapters/overpassPois";
 import { buildApp } from "./http/app";
 import type { PoiProvider } from "./ports";
-import { authConfig, listingAgents, mcpConfig } from "./wiring";
+import { authConfig, geoProviders, listingAgents, mcpConfig } from "./wiring";
 
 // Arranque de la API. Aquí se elige qué adaptador va en cada puerto.
 const env = process.env;
@@ -20,9 +18,8 @@ const app = buildApp({
   logger: true,
   store: memoryStore(),
   ...listingAgents(env),
-  routes: estimateRoutes(),
   pois: env.POIS === "none" ? noPois : overpassPois(),
-  zones: circleZones(),
+  ...geoProviders(env),
   pace: stepMs > 0 ? () => new Promise((resolve) => setTimeout(resolve, stepMs)) : undefined,
   ...(origins.length > 0 ? { corsOrigin: origins } : {}),
   ...(mcp ? { mcp } : {}),

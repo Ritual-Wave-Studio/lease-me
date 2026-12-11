@@ -1,11 +1,14 @@
 import { crearClienteJacobs } from "../agents/src/jacobs.ts";
 import type { GastoDiario } from "../mcp/src/servicio.ts";
 import { catalogSource } from "./adapters/catalogSource";
+import { circleZones } from "./adapters/circleZones";
+import { estimateRoutes } from "./adapters/estimateRoutes";
+import { mapboxRoutes, mapboxZones } from "./adapters/mapbox";
 import { jacobsAgents } from "./adapters/jacobsAgents";
 import { nominatimGeocoder } from "./adapters/nominatimGeocoder";
 import { supabaseAuth } from "./adapters/supabaseAuth";
 import { gastoDiario } from "./mcp/servicio";
-import type { ListingSource, Verifier } from "./ports";
+import type { ListingSource, RouteProvider, Verifier, ZoneProvider } from "./ports";
 
 type Env = Record<string, string | undefined>;
 
@@ -42,4 +45,14 @@ export function mcpConfig(env: Env): { tokens: string[]; gasto: GastoDiario } | 
 export function authConfig(env: Env): ((token: string) => Promise<boolean>) | undefined {
   if (!env.SUPABASE_URL || !env.SUPABASE_KEY) return undefined;
   return supabaseAuth({ url: env.SUPABASE_URL, key: env.SUPABASE_KEY });
+}
+
+/** Trayectos y zonas: con MAPBOX_TOKEN, Mapbox (con respaldo en la estimación); sin él, estimación y círculos. */
+export function geoProviders(env: Env): { routes: RouteProvider; zones: ZoneProvider } {
+  const estimate = estimateRoutes();
+  if (!env.MAPBOX_TOKEN) return { routes: estimate, zones: circleZones() };
+  return {
+    routes: mapboxRoutes({ token: env.MAPBOX_TOKEN, fallback: estimate }),
+    zones: mapboxZones({ token: env.MAPBOX_TOKEN }),
+  };
 }

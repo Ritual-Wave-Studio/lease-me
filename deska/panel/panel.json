@@ -1,0 +1,240 @@
+{
+  "schema": 1,
+  "id": "leaseme-mis-depas",
+  "name": "Mis depas",
+  "version": "0.1.0",
+  "description": "Tablero de departamentos candidatos de Leaseme: los agentes agregan cartas y tú marcas, descartas y agendas visitas.",
+  "author": "Leaseme",
+  "permissions": [
+    "agent",
+    "clipboard-write"
+  ],
+  "sdk": 8,
+  "contributes": {
+    "panel": {
+      "entry": "index.html"
+    }
+  },
+  "goesWith": [
+    "terminal"
+  ],
+  "agent": {
+    "summary": "Guarda los departamentos candidatos de una búsqueda de Leaseme. Los agentes agregan, marcan y agendan visitas, y leen la lista corta.",
+    "actions": [
+      {
+        "name": "add_candidate",
+        "description": "Agrega un departamento candidato al tablero (una carta de Leaseme). Si su url ya está, lo actualiza y conserva su estado.",
+        "kind": "write",
+        "input": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "price": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000000
+            },
+            "m2": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "colonia": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "url": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "match": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "why": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "commuteMin": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 600
+            },
+            "zone": {
+              "type": "string",
+              "maxLength": 8,
+              "enum": [
+                "gold",
+                "blue"
+              ]
+            },
+            "trafficCostMin": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 600
+            },
+            "image": {
+              "type": "string",
+              "maxLength": 1000,
+              "format": "deska-image"
+            }
+          },
+          "required": [
+            "title",
+            "price",
+            "colonia",
+            "url",
+            "match"
+          ]
+        }
+      },
+      {
+        "name": "mark_candidate",
+        "description": "Cambia el estado de un candidato por su id: me_gusta, visitar, descartado o nuevo.",
+        "kind": "write",
+        "input": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "maxLength": 20
+            },
+            "status": {
+              "type": "string",
+              "maxLength": 12,
+              "enum": [
+                "nuevo",
+                "me_gusta",
+                "visitar",
+                "descartado"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "status"
+          ]
+        }
+      },
+      {
+        "name": "add_visit",
+        "description": "Agenda la visita a un candidato por su id, con fecha y hora en formato AAAA-MM-DDTHH:MM, y lo pasa a visitar. No revive a un descartado.",
+        "kind": "write",
+        "input": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "maxLength": 20
+            },
+            "at": {
+              "type": "string",
+              "maxLength": 16
+            }
+          },
+          "required": [
+            "id",
+            "at"
+          ]
+        }
+      },
+      {
+        "name": "read_shortlist",
+        "description": "Lee los candidatos que siguen en juego (sin descartados), del mejor match al peor, con su estado y visita, para armar mensajes o la ruta de visitas.",
+        "kind": "read",
+        "input": {
+          "type": "object"
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "total": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000
+            },
+            "candidates": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "price": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000000
+                  },
+                  "colonia": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "url": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "match": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "status": {
+                    "type": "string",
+                    "maxLength": 12,
+                    "enum": [
+                      "nuevo",
+                      "me_gusta",
+                      "visitar",
+                      "descartado"
+                    ]
+                  },
+                  "visit": {
+                    "type": "string",
+                    "maxLength": 16
+                  },
+                  "commuteMin": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 600
+                  },
+                  "zone": {
+                    "type": "string",
+                    "maxLength": 8,
+                    "enum": [
+                      "gold",
+                      "blue"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "price",
+                  "colonia",
+                  "url",
+                  "match",
+                  "status"
+                ]
+              }
+            }
+          },
+          "required": [
+            "total",
+            "candidates"
+          ]
+        }
+      }
+    ]
+  }
+}
