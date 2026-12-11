@@ -365,3 +365,43 @@ describe("POST /missions con sesión obligatoria", () => {
     expect(res.headers.get("access-control-allow-headers")?.toLowerCase()).toContain("authorization");
   });
 });
+
+describe("POST /missions con topes diarios", () => {
+  const jwt = (sub: string) => `h.${Buffer.from(JSON.stringify({ sub })).toString("base64url")}.s`;
+  const launch = (base: string, token?: string, key?: string) =>
+    fetch(`${base}/missions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(key ? { "Idempotency-Key": key } : {}),
+      },
+      body: JSON.stringify({ anchors, criteria }),
+    });
+
+  it("cada usuario tiene sus misiones del día y hay un tope para todos", async () => {
+    const { base } = await start({ requireUser: async (t) => t.startsWith("h."), limits: { perUser: 2, perDay: 3 } });
+    expect((await launch(base, jwt("ana"))).status).toBe(200);
+    expect((await launch(base, jwt("ana"))).status).toBe(200);
+    const third = await launch(base, jwt("ana"));
+    expect(third.status).toBe(429);
+    expect(((await third.json()) as { error: string }).error).toMatch(/hoy/);
+    expect((await launch(base, jwt("beto"))).status).toBe(200);
+    const global = await launch(base, jwt("caro"));
+    expect(global.status).toBe(429);
+    expect(((await global.json()) as { error: string }).error).toMatch(/hoy/);
+  });
+
+  it("un reintento con la misma llave no gasta otra misión", async () => {
+    const { base } = await start({ requireUser: async (t) => t.startsWith("h."), limits: { perUser: 1, perDay: 10 } });
+    expect((await launch(base, jwt("ana"), "k1")).status).toBe(200);
+    expect((await launch(base, jwt("ana"), "k1")).status).toBe(200);
+    expect((await launch(base, jwt("ana"), "k2")).status).toBe(429);
+  });
+
+  it("sin sesión obligatoria cuenta por dirección IP", async () => {
+    const { base } = await start({ limits: { perUser: 1, perDay: 10 } });
+    expect((await launch(base)).status).toBe(200);
+    expect((await launch(base)).status).toBe(429);
+  });
+});

@@ -86,6 +86,13 @@ describe("Ficha", () => {
     expect(screen.getByRole("button", { name: "Lanzar misión" })).toBeEnabled();
   });
 
+  it("si ya se acabaron las búsquedas del día, muestra el aviso del servidor", async () => {
+    const limit = Object.assign(new Error("Ya usaste tus 5 búsquedas de hoy. Vuelve mañana."), { status: 429 });
+    renderWithStore(<Ficha client={fakeClient({ startMission: vi.fn().mockRejectedValue(limit) })} />, base);
+    fireEvent.click(screen.getByRole("button", { name: "Lanzar misión" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ya usaste tus 5 búsquedas de hoy");
+  });
+
   it.each([
     ["todavía no hay zonas", null],
     ["ninguna zona llega a todo", { gold: null, blue: null, approximateAnchorIds: [] }],

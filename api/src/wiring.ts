@@ -97,3 +97,16 @@ export function poiProvider(env: Env): PoiProvider {
 export function safetyProvider(env: Env): SafetyProvider | undefined {
   return env.SAFETY === "none" ? undefined : safetyIndex();
 }
+
+/** Topes diarios de misiones: MISSIONS_PER_USER_DAY (5) y MISSIONS_PER_DAY (50). Con 0 en ambas, sin topes. */
+export function limitsConfig(env: Env): { perUser: number; perDay: number } | undefined {
+  const read = (value: string | undefined, fallback: number) => {
+    if (value === undefined || value.trim() === "") return fallback;
+    const n = Number(value);
+    return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
+  };
+  const perUser = read(env.MISSIONS_PER_USER_DAY, 5);
+  const perDay = read(env.MISSIONS_PER_DAY, 50);
+  if (perUser === 0 && perDay === 0) return undefined;
+  return { perUser: perUser || Infinity, perDay: perDay || Infinity };
+}

@@ -28,7 +28,19 @@ async function request<T>(url: string, body?: unknown, token?: TokenSource): Pro
     const timedOut = error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError");
     throw new Error(timedOut ? "La API no respondió a tiempo" : "No se pudo conectar con la API");
   }
-  if (!res.ok) throw new Error(`La API respondió ${res.status}`);
+  if (!res.ok) {
+    // Si la API explica por qué rechaza la petición (por ejemplo, el tope del día), el error lleva su mensaje.
+    let message = `La API respondió ${res.status}`;
+    if (res.status < 500) {
+      try {
+        const body = (await res.json()) as { error?: unknown };
+        if (typeof body?.error === "string" && body.error) message = body.error;
+      } catch {
+        // Sin cuerpo legible, se queda el mensaje con el código.
+      }
+    }
+    throw Object.assign(new Error(message), { status: res.status });
+  }
   return (await res.json()) as T;
 }
 

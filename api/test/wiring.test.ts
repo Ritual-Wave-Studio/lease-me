@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authConfig, geoProviders, listingAgents, mcpConfig, poiProvider, safetyProvider } from "../src/wiring";
+import { authConfig, limitsConfig, geoProviders, listingAgents, mcpConfig, poiProvider, safetyProvider } from "../src/wiring";
 
 describe("listingAgents", () => {
   it("sin datos de Jacobs usa el catálogo de muestra y el verificador local", () => {
@@ -113,5 +113,15 @@ describe("safetyProvider", () => {
 
   it("SAFETY=none lo apaga", () => {
     expect(safetyProvider({ SAFETY: "none" })).toBeUndefined();
+  });
+});
+
+describe("limitsConfig", () => {
+  it("por omisión 5 búsquedas por usuario y 50 en total al día; se cambian por variable", () => {
+    expect(limitsConfig({})).toEqual({ perUser: 5, perDay: 50 });
+    expect(limitsConfig({ MISSIONS_PER_USER_DAY: "2", MISSIONS_PER_DAY: "9" })).toEqual({ perUser: 2, perDay: 9 });
+  });
+  it("con 0 en ambas no hay topes", () => {
+    expect(limitsConfig({ MISSIONS_PER_USER_DAY: "0", MISSIONS_PER_DAY: "0" })).toBeUndefined();
   });
 });

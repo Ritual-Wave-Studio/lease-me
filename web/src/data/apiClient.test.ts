@@ -75,6 +75,14 @@ describe("apiClient", () => {
     expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer tok");
   });
 
+  it("si la API dice por qué no, el error lleva su mensaje y el código", async () => {
+    fetchMock.mockResolvedValueOnce(json({ error: "Ya usaste tus 5 búsquedas de hoy. Vuelve mañana." }, 429));
+    const error = await createApiClient("https://api.test").startMission(anchors, criteria).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe("Ya usaste tus 5 búsquedas de hoy. Vuelve mañana.");
+    expect((error as { status?: number }).status).toBe(429);
+  });
+
   it("si no se puede leer la sesión da un error claro y no llama a la API", async () => {
     const client = createApiClient("https://api.test", async () => { throw new Error("almacenamiento"); });
     await expect(client.startMission(anchors, criteria)).rejects.toThrow("No se pudo leer la sesión");

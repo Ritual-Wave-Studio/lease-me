@@ -10,6 +10,7 @@ import { servicioMision } from "../mcp/servicio";
 import { readCardDetail } from "../mission/detail";
 import { runMission, type MissionDeps } from "../mission/runner";
 import type { MissionRecord } from "../ports";
+import { dailyLimits, subject } from "./limits";
 import { InvalidRequest, parseAnchors, parseBody, parseCriteria, parseMinutes } from "./validate";
 
 export interface AppDeps extends MissionDeps {
@@ -24,6 +25,8 @@ export interface AppDeps extends MissionDeps {
   mcp?: { tokens: string[]; gasto: GastoDiario };
   /** Si está, lanzar una misión pide una sesión válida (Authorization: Bearer). */
   requireUser?: (token: string) => Promise<boolean>;
+  /** Misiones por usuario al día y en total al día. Sin esto, sin topes. */
+  limits?: { perUser: number; perDay: number };
 }
 
 const HEARTBEAT_MS = 15_000;
@@ -79,6 +82,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
 
   // Un reintento con la misma llave (cabecera Idempotency-Key) devuelve la misión ya lanzada.
   const launched = new Map<string, string>();
+  const limits = deps.limits ? dailyLimits(deps.limits) : null;
 
   app.post("/missions", async (request, reply) => {
     let user = "";
@@ -94,7 +98,21 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     const known = key ? launched.get(key) : undefined;
     if (known && store.has(known)) return { missionId: known };
     const body = parseBody(request.body);
-    const missionId = launch(parseAnchors(body.anchors), parseCriteria(body.criteria));
+    const criteriaIn = parseCriteria(body.criteria);
+    const anchorsIn = parseAnchors(body.anchors);
+    if (limits) {
+      // Con sesión cuenta por usuario; sin ella, por dirección IP.
+      const who = (user && subject(user)) || user || `ip:${request.ip}`;
+      const taken = limits.take(who);
+      if (taken !== "ok") {
+        const error =
+          taken === "user"
+            ? `Ya usaste tus ${deps.limits!.perUser} búsquedas de hoy. Vuelve mañana.`
+            : "Se alcanzó el límite de búsquedas de hoy para todos. Vuelve mañana.";
+        return reply.code(429).send({ error });
+      }
+    }
+    const missionId = launch(anchorsIn, criteriaIn);
     if (!missionId) {
       return reply.code(429).send({ error: "Hay demasiadas misiones en curso. Intenta en un momento." });
     }
