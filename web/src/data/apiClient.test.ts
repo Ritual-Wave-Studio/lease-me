@@ -64,6 +64,17 @@ describe("apiClient", () => {
     expect(new Headers(init?.headers).get("authorization")).toBe("Bearer tok");
   });
 
+  it("pide el detalle de una carta con la sesión y devuelve la carta", async () => {
+    const card = { id: "c-1" };
+    fetchMock.mockResolvedValueOnce(json({ card }));
+    const got = await createApiClient("https://api.test/", async () => "tok").getCardDetail!("m 1", "c-1");
+    expect(got).toEqual(card);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe("https://api.test/missions/m%201/cards/c-1/detail");
+    expect(init?.method).toBe("POST");
+    expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer tok");
+  });
+
   it("si no se puede leer la sesión da un error claro y no llama a la API", async () => {
     const client = createApiClient("https://api.test", async () => { throw new Error("almacenamiento"); });
     await expect(client.startMission(anchors, criteria)).rejects.toThrow("No se pudo leer la sesión");

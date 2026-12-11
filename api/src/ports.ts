@@ -25,6 +25,8 @@ export interface Colonia extends LatLng {
   alcaldia: string;
   /** Entre dos colonias de la misma zona se busca primero la de más prioridad. */
   priority?: number;
+  /** Entre el 10 % de colonias con más delitos violentos contra personas. */
+  highCrime?: boolean;
 }
 
 /** Un anuncio leído: lo que dice, lo que cumple y la cita de cada dato. */

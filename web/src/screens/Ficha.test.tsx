@@ -53,6 +53,14 @@ describe("Ficha", () => {
     expect(screen.getByRole("button", { name: "Terraza o jardín: apagado" })).toBeInTheDocument();
   });
 
+  it("la casilla de evitar colonias muy violentas empieza apagada y se puede encender", () => {
+    renderWithStore(<Ficha client={fakeClient()} />, base);
+    const box = screen.getByLabelText("Evitar colonias muy violentas") as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    fireEvent.click(box);
+    expect(readState().criteria.avoidHighCrime).toBe(true);
+  });
+
   it("el mapa conserva las anclas", () => {
     renderWithStore(<Ficha client={fakeClient()} />, base);
     expect(JSON.parse(screen.getByTestId("map").dataset.pins!)).toEqual([

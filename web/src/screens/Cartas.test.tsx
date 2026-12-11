@@ -1,10 +1,10 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Card } from "@leaseme/shared";
 import type { MapViewProps } from "../components/MapView";
 import { initialState } from "../state/store";
 import { anchorsDemo, card, listing } from "../test/cards";
-import { readState, renderWithStore } from "../test/harness";
+import { fakeClient, readState, renderWithStore } from "../test/harness";
 import { Cartas } from "./Cartas";
 
 vi.mock("../components/MapView", () => ({
@@ -157,5 +157,24 @@ describe("Cartas", () => {
     expect(screen.getByText("No acepta mascotas")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Ajustar la ficha" }));
     expect(screen.getByTestId("step")).toHaveTextContent("ficha");
+  });
+
+  it("al ver una carta pide su detalle una sola vez y la reemplaza con lo leído", async () => {
+    const detailed = { ...g2, listing: { ...g2.listing, deposit: 777 } };
+    const getCardDetail = vi.fn().mockResolvedValue(detailed);
+    renderWithStore(<Cartas client={fakeClient({ getCardDetail })} />, withCards([g1, g2]));
+    await waitFor(() => expect(readState().mission.cards.find((c) => c.id === "g2")?.listing.deposit).toBe(777));
+    expect(getCardDetail).toHaveBeenCalledWith("m1", "g2");
+    fireEvent.click(screen.getByText("Dorada 71"));
+    await waitFor(() => expect(getCardDetail).toHaveBeenCalledWith("m1", "g1"));
+    fireEvent.click(screen.getByText("Dorada 90"));
+    expect(getCardDetail.mock.calls.filter(([, id]) => id === "g2")).toHaveLength(1);
+  });
+
+  it("si el detalle falla, la carta se queda como estaba", async () => {
+    const getCardDetail = vi.fn().mockRejectedValue(new Error("x"));
+    renderWithStore(<Cartas client={fakeClient({ getCardDetail })} />, withCards([g2]));
+    await waitFor(() => expect(getCardDetail).toHaveBeenCalled());
+    expect(readState().mission.cards[0]).toEqual(g2);
   });
 });

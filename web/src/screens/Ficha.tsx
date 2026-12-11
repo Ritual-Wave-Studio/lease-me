@@ -78,6 +78,15 @@ export function Ficha({ client }: { client: MissionClient }) {
               />
             ))}
           </div>
+          <label className="row small">
+            <input
+              type="checkbox"
+              checked={criteria.avoidHighCrime ?? false}
+              onChange={(e) => dispatch({ type: "setCriteria", patch: { avoidHighCrime: e.target.checked } })}
+            />
+            <span>{t(lang, "avoid_high_crime")}</span>
+          </label>
+          <p className="muted small">{t(lang, "avoid_high_crime_hint")}</p>
         </div>
         {!hasZone && <p className="notice notice--warn">{t(lang, "zones_needed")}</p>}
         {failed && (

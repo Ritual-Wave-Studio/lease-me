@@ -142,7 +142,8 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
   const work = async () => {
     // Orquestador: qué colonias tocan las zonas.
     const zones = await deps.zones.zones(anchors, criteria.idealMin, criteria.maxMin);
-    const all = source.colonias();
+    // Si el usuario pidió evitar colonias muy violentas, ni se buscan.
+    const all = source.colonias().filter((c) => !(criteria.avoidHighCrime && c.highCrime));
     // Mitad y mitad entre la zona dorada y la azul (si una no alcanza, la otra llena), por prioridad.
     const byPriority = (list: Colonia[]) => [...list].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
     const goldColonias = byPriority(all.filter((c) => inMultiPolygon(c, zones.gold)));

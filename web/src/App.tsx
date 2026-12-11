@@ -23,7 +23,7 @@ function Screen({ auth }: { auth: Auth | null }) {
       {state.step === "lugares" && <Lugares client={client} placeSearch={placeSearch} />}
       {state.step === "ficha" && <Ficha client={client} />}
       {state.step === "mision" && <Mision client={client} />}
-      {state.step === "cartas" && (state.duel ? <Duelo /> : <Cartas />)}
+      {state.step === "cartas" && (state.duel ? <Duelo /> : <Cartas client={client} />)}
       {state.step === "expediente" && <Expediente />}
     </main>
   );

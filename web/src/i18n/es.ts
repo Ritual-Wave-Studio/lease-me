@@ -44,6 +44,8 @@ export const es = {
   min_m2: "m² mínimos",
   wishes: "Deseos",
   wishes_hint: "Un clic: me gustaría. Dos: indispensable. Tres: lo quita.",
+  avoid_high_crime: "Evitar colonias muy violentas",
+  avoid_high_crime_hint: "No busca en el 10 % de colonias con más delitos violentos contra personas. Algunas son céntricas y con muchas rentas, como Roma o Juárez.",
   chip_pet_small: "Mascota chica",
   chip_pet_large: "Mascota grande",
   chip_furnished: "Amueblado",

@@ -46,6 +46,8 @@ export const en: Record<TextKey, string> = {
   min_m2: "Minimum m²",
   wishes: "Wishes",
   wishes_hint: "One click: nice to have. Two: must-have. Three: off.",
+  avoid_high_crime: "Avoid the most violent neighborhoods",
+  avoid_high_crime_hint: "Skips the 10% of neighborhoods with the most violent crime against people. Some are central with many rentals, like Roma or Juárez.",
   chip_pet_small: "Small pet",
   chip_pet_large: "Large pet",
   chip_furnished: "Furnished",

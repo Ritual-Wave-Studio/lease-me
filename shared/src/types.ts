@@ -51,6 +51,8 @@ export interface Criteria {
   idealMin: number;
   maxMin: number;
   chips: Record<ChipId, ChipState>;
+  /** No buscar en colonias del 10 % con más delitos violentos. Apagado si no viene. */
+  avoidHighCrime?: boolean;
 }
 
 export interface Listing {

@@ -339,6 +339,34 @@ describe("runMission", () => {
     expect(ofType(events, "card_ready")[0].payload.card.listing.deposit).toBe(12345);
   });
 
+  it("si el usuario pide evitar colonias muy violentas, no busca en las de incidencia alta", async () => {
+    const MOVIDA: Colonia = { ...NARVARTE, name: "Movida", highCrime: true };
+    const searched: string[] = [];
+    const source = {
+      label: "prueba",
+      colonias: () => [NARVARTE, MOVIDA],
+      search: async (c: Colonia) => {
+        searched.push(c.name);
+        return [sample({ colonia: c.name })];
+      },
+    };
+    const store = memoryStore();
+    const base: MissionDeps = {
+      store,
+      source,
+      routes: { label: "fijo", route: async (q) => (q.mode === "car" ? { minutes: carMinutes(q), freeFlowMinutes: 20 } : { minutes: 12 }) },
+      pois: { label: "fijo", near: async (points) => points.map(() => [poi]) },
+      zones: { zones: async () => zones },
+    };
+    store.create({ missionId: "a", anchors, criteria: { ...criteria, avoidHighCrime: true } });
+    await runMission(base, { missionId: "a", anchors, criteria: { ...criteria, avoidHighCrime: true } });
+    expect(searched).toEqual(["Narvarte Poniente"]);
+    searched.length = 0;
+    store.create({ missionId: "b", anchors, criteria });
+    await runMission(base, { missionId: "b", anchors, criteria });
+    expect(searched.sort()).toEqual(["Movida", "Narvarte Poniente"]);
+  });
+
   it("con detalle bajo demanda no lee páginas en la misión; las lee al pedir el detalle de una carta", async () => {
     const item = sample({ lat: 19.39 });
     const seen: string[][] = [];

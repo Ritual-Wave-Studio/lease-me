@@ -71,6 +71,7 @@ export function coloniasCdmx(data: SafetyData, known: Colonia[], opts: { skipHig
       alcaldia,
       ...center(c.g),
       priority: c.p + (match ? KNOWN_BONUS : 0),
+      ...(c.l === "alta" ? { highCrime: true } : {}),
     });
   }
   for (const c of known) if (!matched.has(c)) out.push({ ...c, priority: KNOWN_BONUS });

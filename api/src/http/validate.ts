@@ -81,6 +81,11 @@ export function parseCriteria(v: unknown): Criteria {
     minM2: number(v.minM2, "criteria.minM2", 0, 1000),
     ...parseMinutes(v.idealMin, v.maxMin),
     chips,
+    ...(v.avoidHighCrime === undefined || v.avoidHighCrime === false
+      ? {}
+      : v.avoidHighCrime === true
+        ? { avoidHighCrime: true }
+        : fail("criteria.avoidHighCrime debe ser true o false")),
   };
 }
 

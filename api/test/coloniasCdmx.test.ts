@@ -70,4 +70,14 @@ describe("coloniasCdmx", () => {
     expect(coloniasCdmx(withHigh, known).map((c) => c.name)).toContain("Movida");
     expect(coloniasCdmx(withHigh, known, { skipHigh: true }).map((c) => c.name)).not.toContain("Movida");
   });
+
+  it("marca las colonias de incidencia alta para que el usuario pueda evitarlas", () => {
+    const withHigh: SafetyData = {
+      ...data,
+      colonias: [...data.colonias, { c: "Movida", a: "CUAUHTEMOC", n: 900, p: 6000, r: 150, l: "alta", g: [square(-99.13, 19.43)] }],
+    };
+    const list = coloniasCdmx(withHigh, []);
+    expect(list.find((c) => c.name === "Movida")?.highCrime).toBe(true);
+    expect(list.find((c) => c.name === "Napoles")?.highCrime).toBeFalsy();
+  });
 });

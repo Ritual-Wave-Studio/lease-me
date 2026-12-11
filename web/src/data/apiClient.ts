@@ -1,4 +1,4 @@
-import type { MissionEvent, MissionResult, Zones } from "@leaseme/shared";
+import type { Card, MissionEvent, MissionResult, Zones } from "@leaseme/shared";
 import type { MissionClient, MissionStream } from "./missionClient";
 
 const TIMEOUT_MS = 30_000;
@@ -51,6 +51,14 @@ export function createApiClient(baseUrl: string, token?: TokenSource): MissionCl
     startMission: (anchors, criteria) =>
       request<{ missionId: string }>(`${base}/missions`, { anchors, criteria }, token),
     getResult: (missionId) => request<MissionResult>(`${base}/missions/${missionId}`),
+    getCardDetail: async (missionId, cardId) =>
+      (
+        await request<{ card: Card }>(
+          `${base}/missions/${encodeURIComponent(missionId)}/cards/${encodeURIComponent(cardId)}/detail`,
+          {},
+          token,
+        )
+      ).card,
 
     streamEvents(missionId, onEvent, onError, opts): MissionStream {
       const source = new EventSource(

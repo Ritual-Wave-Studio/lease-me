@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { POI_CATEGORIES, type Card, type PoiCategory } from "@leaseme/shared";
 import { CardView } from "../components/CardView";
 import { HandList } from "../components/HandList";
 import { MapView, type MapPin } from "../components/MapView";
 import { t } from "../i18n";
+import type { MissionClient } from "../data/missionClient";
 import { useStore } from "../state/store";
 
 type MapMode = "walk" | "commutes";
@@ -13,7 +14,7 @@ type ZoneFilter = "all" | "gold" | "blue";
 const byHand = (a: Card, b: Card) =>
   a.zone === b.zone ? b.match - a.match : a.zone === "gold" ? -1 : 1;
 
-export function Cartas() {
+export function Cartas({ client }: { client?: Pick<MissionClient, "getCardDetail"> } = {}) {
   const { state, dispatch } = useStore();
   const { mission, anchors, zones, liked, dismissed, lang } = state;
   const [mapMode, setMapMode] = useState<MapMode>("walk");
@@ -25,6 +26,19 @@ export function Cartas() {
   const visible = zoneFilter === "all" ? inHand : inHand.filter((c) => c.zone === zoneFilter);
   const count = (zone: ZoneFilter) => (zone === "all" ? inHand.length : inHand.filter((c) => c.zone === zone).length);
   const selected = visible.find((c) => c.id === state.selectedCardId) ?? visible[0] ?? null;
+  // La página del anuncio se lee al ver la carta, una sola vez por carta.
+  const asked = useRef(new Set<string>());
+  const selectedId = selected?.id ?? null;
+  useEffect(() => {
+    const getDetail = client?.getCardDetail;
+    if (!getDetail || !selectedId || !mission.id || asked.current.has(selectedId)) return;
+    asked.current.add(selectedId);
+    getDetail(mission.id, selectedId)
+      .then((card) => dispatch({ type: "cardUpdated", card }))
+      .catch(() => {
+        // Sin detalle, la carta se queda con lo que traía el listado.
+      });
+  }, [client, selectedId, mission.id, dispatch]);
   const select = (id: string) => {
     setPickingRival(false);
     dispatch({ type: "select", cardId: id });
