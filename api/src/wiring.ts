@@ -4,11 +4,13 @@ import { catalogSource } from "./adapters/catalogSource";
 import { circleZones } from "./adapters/circleZones";
 import { estimateRoutes } from "./adapters/estimateRoutes";
 import { mapboxRoutes, mapboxZones } from "./adapters/mapbox";
+import { mapboxPois } from "./adapters/mapboxPois";
+import { overpassPois } from "./adapters/overpassPois";
 import { jacobsAgents } from "./adapters/jacobsAgents";
 import { nominatimGeocoder } from "./adapters/nominatimGeocoder";
 import { supabaseAuth } from "./adapters/supabaseAuth";
 import { gastoDiario } from "./mcp/servicio";
-import type { ListingSource, RouteProvider, Verifier, ZoneProvider } from "./ports";
+import type { ListingSource, PoiProvider, RouteProvider, Verifier, ZoneProvider } from "./ports";
 
 type Env = Record<string, string | undefined>;
 
@@ -55,4 +57,13 @@ export function geoProviders(env: Env): { routes: RouteProvider; zones: ZoneProv
     routes: mapboxRoutes({ token: env.MAPBOX_TOKEN, fallback: estimate }),
     zones: mapboxZones({ token: env.MAPBOX_TOKEN }),
   };
+}
+
+const noPois: PoiProvider = { label: "sin servicio de lugares", near: async (points) => points.map(() => []) };
+
+/** Lugares cercanos: Mapbox si hay token (OpenStreetMap de respaldo), si no OpenStreetMap. POIS=none los apaga. */
+export function poiProvider(env: Env): PoiProvider {
+  if (env.POIS === "none") return noPois;
+  const osm = overpassPois();
+  return env.MAPBOX_TOKEN ? mapboxPois({ token: env.MAPBOX_TOKEN, fallback: osm }) : osm;
 }
