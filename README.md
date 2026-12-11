@@ -14,6 +14,7 @@ Proyecto del Deskathon 2026.
 | `shared/` | Tipos del contrato entre front y API, y las reglas puras (match, tráfico, mediana, zonas, costo de entrada). Lo usan los dos lados. |
 | `fixtures/` | Una misión grabada con datos inventados, para que el front funcione sin API. |
 | `api/` | La API (Node, TypeScript, Fastify): zonas, misiones, eventos en vivo y repetición. |
+| `deska/` | Panel "Mis depas" para Deska y el script que lleva las cartas de una misión al panel. Ver `deska/README.md`. |
 | `docs/` | Spec y plan de implementación. |
 
 ## Cómo correrlo
