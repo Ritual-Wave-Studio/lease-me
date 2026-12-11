@@ -36,3 +36,11 @@ test("read_shortlist sin visita no manda el campo visit", () => {
 test("una acción desconocida responde invalid", () => {
   assert.deepEqual(handleAction(EMPTY, "borrar_todo", {}).result, { ok: false, error: "invalid" });
 });
+
+test("read_shortlist dice cuántos hay en total aunque mande solo 50", () => {
+  let b = EMPTY;
+  for (let i = 0; i < 55; i++) b = handleAction(b, "add_candidate", { ...depa, url: `https://e.mx/${i}` }).board;
+  const { result } = handleAction(b, "read_shortlist", {});
+  assert.equal(result.candidates.length, 50);
+  assert.equal(result.total, 55);
+});

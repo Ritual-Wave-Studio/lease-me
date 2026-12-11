@@ -10,7 +10,7 @@ export function cardToCandidate(card) {
     price: card.listing.price,
     m2: card.listing.m2,
     colonia: cut(card.listing.colonia, 80),
-    url: cut(card.listing.url, 500),
+    url: card.listing.url, // nunca se recorta: un enlace cortado no sirve
     match: Math.round(card.match),
     why: cut(card.why, 300),
     commuteMin: Math.max(0, ...to.map((c) => c.minutes)),

@@ -72,3 +72,24 @@ test("no muta el tablero anterior (se puede deshacer)", () => {
   markCandidate(board, board.candidates[0].id, "me_gusta");
   assert.equal(board.candidates[0].status, "nuevo");
 });
+
+test("agendar visita a un descartado no lo revive", () => {
+  const { board, id } = addCandidate(EMPTY, depa);
+  const gone = markCandidate(board, id, "descartado");
+  assert.equal(addVisit(gone, id, "2026-12-12T10:00"), null);
+});
+
+test("salir de visitar borra la visita agendada", () => {
+  const { board, id } = addCandidate(EMPTY, depa);
+  const visited = addVisit(board, id, "2026-12-12T10:00");
+  const liked = markCandidate(visited, id, "me_gusta");
+  assert.equal(liked.candidates[0].visit, null);
+});
+
+test("agendar sin fecha borra la visita y deja el estado", () => {
+  const { board, id } = addCandidate(EMPTY, depa);
+  const visited = addVisit(board, id, "2026-12-12T10:00");
+  const cleared = addVisit(visited, id, null);
+  assert.equal(cleared.candidates[0].visit, null);
+  assert.equal(cleared.candidates[0].status, "visitar");
+});

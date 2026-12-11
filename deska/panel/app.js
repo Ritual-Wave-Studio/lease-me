@@ -9,39 +9,64 @@ const STATUS_LABEL = { me_gusta: "Me gusta", visitar: "Visitar", descartado: "De
 
 let board = EMPTY;
 let previous = null; // un paso para deshacer lo que hizo la persona o un agente
+let undoRevision = -1; // deshacer solo si nadie cambió el tablero desde entonces
 let filter = "todos";
 const imageUrls = new Map();
 
 const load = async () => (await deska.storage.get(KEY)) ?? EMPTY;
 const visible = () => deska.place !== "connector";
 
+// Una sola escritura a la vez: las acciones de agentes y los clics no se pisan.
+let queue = Promise.resolve();
+const serial = (work) => (queue = queue.then(work, work));
+
+/** Guarda el tablero nuevo; si no se pudo guardar, vuelve al anterior y avisa con el error. */
 async function save(next, undoable = true) {
   if (!next) return;
-  if (undoable) previous = board;
+  const before = board;
+  try {
+    await deska.storage.set(KEY, next);
+  } catch (err) {
+    board = before;
+    if (visible()) render();
+    throw err;
+  }
+  previous = undoable ? before : null;
+  undoRevision = next.revision;
   board = next;
-  await deska.storage.set(KEY, next);
   if (visible()) render();
   offerShortlist();
 }
 
-// Escuchar antes de ready: la página puede haber arrancado oculta para una llamada en espera.
-deska.on("agent.action", async ({ callId, action, input }) => {
-  let result;
-  try {
+/** Lo que hace la persona: releer, aplicar y guardar, en orden con los agentes. */
+const act = (change) =>
+  serial(async () => {
     board = await load();
-    const data = { ...input };
-    if (action === "add_candidate" && data.image instanceof Blob) {
-      data.imageId = (await deska.files.put(data.image)).id;
+    const next = change(board);
+    if (next) await save(next);
+    else if (visible()) render(); // no aplicaba: volver a mostrar lo guardado
+  }).catch((err) => console.warn("no se guardó", err?.code));
+
+// Escuchar antes de ready: la página puede haber arrancado oculta para una llamada en espera.
+deska.on("agent.action", ({ callId, action, input }) =>
+  serial(async () => {
+    let result;
+    try {
+      board = await load();
+      const data = { ...input };
+      if (action === "add_candidate" && data.image instanceof Blob) {
+        data.imageId = (await deska.files.put(data.image)).id;
+      }
+      delete data.image;
+      const out = handleAction(board, action, data);
+      result = out.result;
+      if (out.board !== board) await save(out.board);
+    } catch {
+      result = { ok: false, error: "failed" };
     }
-    delete data.image;
-    const out = handleAction(board, action, data);
-    result = out.result;
-    if (out.board !== board) await save(out.board);
-  } catch {
-    result = { ok: false, error: "failed" };
-  }
-  await deska.agent.respond(callId, result).catch((err) => console.warn(action, err?.code));
-});
+    await deska.agent.respond(callId, result).catch((err) => console.warn(action, err?.code));
+  }),
+);
 
 deska.on("agent.connected", ({ tasks }) => {
   $("mcp-off").hidden = tasks > 0;
@@ -50,12 +75,22 @@ deska.on("agent.connected", ({ tasks }) => {
 /** Ofrece la lista de "me gusta" y "visitar" para mandarla a una tarea con Send to task. */
 function offerShortlist() {
   const picked = board.candidates.filter((c) => c.status === "me_gusta" || c.status === "visitar");
-  const text = picked.length
-    ? `Mis depas elegidos en Leaseme:\n${picked
-        .map((c) => `- ${c.title} (${c.colonia}), ${money.format(c.price)}, match ${c.match}%${c.visit ? `, visita ${c.visit.replace("T", " ")}` : ""}: ${c.url}`)
-        .join("\n")}\nRedacta los mensajes para los anunciantes.`
-    : "";
-  deska.agent?.offer?.({ text: text.slice(0, 8000) }).catch(() => {});
+  let text = "";
+  if (picked.length) {
+    const head = "Mis depas elegidos en Leaseme:";
+    const tail = "Redacta los mensajes para los anunciantes.";
+    const lines = [];
+    let size = head.length + tail.length + 40;
+    for (const c of picked) {
+      const line = `- ${c.title} (${c.colonia}), ${money.format(c.price)}, match ${c.match}%${c.visit ? `, visita ${c.visit.replace("T", " ")}` : ""}: ${c.url}`;
+      if (size + line.length + 1 > 8000) break; // mejor menos depas completos que un texto cortado
+      lines.push(line);
+      size += line.length + 1;
+    }
+    const left = picked.length - lines.length;
+    text = [head, ...lines, ...(left ? [`(y ${left} más en el panel)`] : []), tail].join("\n");
+  }
+  deska.agent?.offer?.({ text }).catch(() => {});
 }
 
 async function imageFor(c) {
@@ -103,7 +138,7 @@ function cardView(c) {
   for (const status of ["me_gusta", "visitar", "descartado"]) {
     const on = c.status === status;
     actions.append(
-      el("button", { type: "button", "aria-pressed": String(on), onclick: () => save(markCandidate(board, c.id, on ? "nuevo" : status)) }, STATUS_LABEL[status]),
+      el("button", { type: "button", "aria-pressed": String(on), onclick: () => act((b) => markCandidate(b, c.id, on ? "nuevo" : status)) }, STATUS_LABEL[status]),
     );
   }
   actions.append(
@@ -118,10 +153,10 @@ function cardView(c) {
         }
       },
     }, "Copiar enlace"),
-    el("button", { type: "button", onclick: () => save(removeCandidate(board, c.id)) }, "Quitar"),
+    el("button", { type: "button", onclick: () => act((b) => removeCandidate(b, c.id)) }, "Quitar"),
   );
   const when = el("input", { type: "datetime-local", value: c.visit ?? "", "aria-label": `Visita a ${c.title}` });
-  when.addEventListener("change", () => when.value && save(addVisit(board, c.id, when.value.slice(0, 16))));
+  when.addEventListener("change", () => act((b) => addVisit(b, c.id, when.value ? when.value.slice(0, 16) : null)));
   card.append(actions, el("label", { class: "visit" }, "Visita", when));
   return card;
 }
@@ -145,12 +180,16 @@ $("tabs").addEventListener("click", (e) => {
   render();
 });
 
-$("undo").addEventListener("click", async () => {
-  if (!previous) return;
-  const back = previous;
-  previous = null;
-  await save(back, false);
-});
+$("undo").addEventListener("click", () =>
+  serial(async () => {
+    const back = previous;
+    previous = null;
+    board = await load();
+    // Si otra copia o un agente cambió el tablero después, deshacer borraría su trabajo.
+    if (back && board.revision === undoRevision) await save({ ...back, revision: board.revision + 1 }, false);
+    else render();
+  }).catch((err) => console.warn("no se deshizo", err?.code)),
+);
 
 // Al volver a la vista, releer: otra copia oculta pudo haber escrito.
 deska.on("visibility", async ({ visible: on }) => {

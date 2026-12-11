@@ -35,3 +35,8 @@ test("sin trayectos en auto el costo del tráfico es 0 y el texto cabe en el esq
   assert.equal(c.commuteMin, 0);
   assert.ok(c.why.length <= 300);
 });
+
+test("la url nunca se recorta: un enlace cortado no sirve", () => {
+  const url = `https://e.mx/${"a".repeat(1500)}`;
+  assert.equal(cardToCandidate({ ...card, listing: { ...card.listing, url } }).url, url);
+});

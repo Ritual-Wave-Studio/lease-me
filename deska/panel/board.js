@@ -30,11 +30,16 @@ function change(board, id, patch) {
   return bump(board, board.candidates.map((c) => (c.id === id ? { ...c, ...patch } : c)));
 }
 
+/** Cambia el estado; fuera de "visitar" ya no hay visita agendada. */
 export const markCandidate = (board, id, status) =>
-  STATUSES.includes(status) ? change(board, id, { status }) : null;
+  STATUSES.includes(status) ? change(board, id, status === "visitar" ? { status } : { status, visit: null }) : null;
 
-/** Agenda la visita y pasa el candidato a "visitar". */
-export const addVisit = (board, id, at) => change(board, id, { visit: at, status: "visitar" });
+/** Agenda la visita y pasa el candidato a "visitar"; sin fecha, la borra. Un descartado no se revive. */
+export function addVisit(board, id, at) {
+  const c = board.candidates.find((x) => x.id === id);
+  if (!c || c.status === "descartado") return null;
+  return change(board, id, at ? { visit: at, status: "visitar" } : { visit: null });
+}
 
 export const removeCandidate = (board, id) => bump(board, board.candidates.filter((c) => c.id !== id));
 

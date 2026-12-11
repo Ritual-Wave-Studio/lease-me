@@ -32,3 +32,15 @@ test("con --top da solo las mejores cartas por match", async () => {
   assert.equal(list.length, 3);
   assert.ok(list[0].match >= list[1].match && list[1].match >= list[2].match);
 });
+
+test("si la API no trae cartas lo dice claro", async () => {
+  const fetchMock = async () => new Response(JSON.stringify({ status: "running" }), { status: 200 });
+  await assert.rejects(loadCandidates({ api: "https://api.test", missionId: "x", fetch: fetchMock }), /no trae cartas/);
+});
+
+test("deja fuera las cartas cuya url no cabe en el panel", async () => {
+  const long = { ...demo.result.cards[0], listing: { ...demo.result.cards[0].listing, url: `https://e.mx/${"a".repeat(2100)}` } };
+  const fetchMock = async () => new Response(JSON.stringify({ cards: [long, demo.result.cards[1]] }), { status: 200 });
+  const list = await loadCandidates({ api: "https://api.test", missionId: "x", fetch: fetchMock });
+  assert.equal(list.length, 1);
+});

@@ -16,11 +16,13 @@ export function handleAction(board, action, input) {
       const next = addVisit(board, input.id, input.at);
       return next ? written(next) : missing(board);
     }
-    case "read_shortlist":
+    case "read_shortlist": {
+      const all = shortlist(board);
       return {
         board,
         result: {
-          candidates: shortlist(board).slice(0, 50).map((c) => ({
+          total: all.length,
+          candidates: all.slice(0, 50).map((c) => ({
             id: c.id,
             title: c.title,
             price: c.price,
@@ -34,6 +36,7 @@ export function handleAction(board, action, input) {
           })),
         },
       };
+    }
     default:
       return { board, result: { ok: false, error: "invalid" } };
   }
