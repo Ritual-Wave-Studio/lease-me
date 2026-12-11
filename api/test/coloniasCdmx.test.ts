@@ -50,7 +50,7 @@ describe("coloniasCdmx", () => {
     expect(list.filter((c) => (c.priority ?? 0) > 1_000_000)).toHaveLength(1);
   });
 
-  it("una colonia conocida que el archivo nombra distinto se agrega tal cual, también primero", () => {
+  it("una colonia conocida que el archivo nombra distinto se agrega tal cual, con prioridad de conocida", () => {
     const roma = { name: "Roma Norte", alcaldia: "Cuauhtémoc", lat: 19.418, lng: -99.162 };
     const list = coloniasCdmx(data, [roma]);
     expect(list.find((c) => c.name === "Roma Norte")).toMatchObject({ ...roma });
