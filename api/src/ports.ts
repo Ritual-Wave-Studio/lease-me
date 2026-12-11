@@ -36,8 +36,9 @@ export interface ListingSource {
   readonly label: string;
   /** Colonias donde este buscador sabe buscar. */
   colonias(): Colonia[];
-  /** Todos los anuncios de renta de una colonia, sin filtrar. */
-  search(colonia: Colonia): Promise<SourceListing[]>;
+  /** Todos los anuncios de renta de una colonia, sin filtrar. La ficha es opcional:
+   *  un buscador real la usa para pedir al portal solo lo que cabe en el presupuesto. */
+  search(colonia: Colonia, criteria?: Criteria): Promise<SourceListing[]>;
 }
 
 export interface RouteEstimate {

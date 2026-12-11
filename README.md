@@ -38,7 +38,7 @@ Cada dependencia externa entra por un puerto (`api/src/ports.ts`) y hoy tiene un
 
 | Puerto | Adaptador de hoy | Lo que sigue |
 |---|---|---|
-| Anuncios | Catálogo de muestra: anuncios inventados de 27 colonias, siempre los mismos. | El agente investigador, que lee portales reales. |
+| Anuncios | Catálogo de muestra: anuncios inventados de 27 colonias, siempre los mismos. | Jacobs, el agente investigador, que lee portales reales y cita cada dato (`LISTING_SOURCE=jacobs`). Ya conectado. |
 | Trayectos | Estimación por distancia. El tráfico es aproximado, no medido. | Google Routes. |
 | Zonas | Círculos por ancla, marcados como aproximados. | Isócronas de Mapbox. |
 | Lugares cercanos | OpenStreetMap vía Overpass, sin llave. Si no responde, las cartas salen sin lugares y la misión lo dice. | |
@@ -54,6 +54,11 @@ Variables de entorno de la API:
 | `CORS_ORIGIN` | Orígenes del front permitidos, separados por coma. Vacía: cualquiera. |
 | `MISSION_STEP_MS` | Pausa entre eventos de la misión, para poder seguirla en pantalla. Por omisión 250. |
 | `POIS` | Con `none` no consulta lugares cercanos. |
+| `LISTING_SOURCE` | Con `jacobs` los anuncios salen de Jacobs (portales reales). Vacía: catálogo de muestra. |
+| `JACOBS_MCP_URL`, `JACOBS_MCP_TOKEN` | Dirección y token del MCP de Jacobs. Si falta alguno, la API usa el catálogo y lo avisa en el log. |
+| `JACOBS_MAX_COLONIAS` | Tope de colonias donde busca Jacobs por misión. Por omisión 4. |
+| `JACOBS_FACEBOOK` | Con `off` no busca en Facebook Marketplace. |
+| `MISSION_TIMEOUT_MS` | Plazo de la misión con Jacobs. Por omisión 240000 (4 min). |
 
 En Railway: `npm run start -w api`.
 

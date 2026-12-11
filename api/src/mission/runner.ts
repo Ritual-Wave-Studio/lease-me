@@ -45,6 +45,8 @@ export interface MissionDeps {
   maxCandidates?: number;
   /** Plazo de toda la misión. Al vencer termina en error. */
   timeoutMs?: number;
+  /** Tope de colonias donde se busca (un buscador real cuesta y tarda por colonia). */
+  maxColonias?: number;
 }
 
 type EventBody = MissionEvent extends infer E
@@ -128,7 +130,8 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
     const zones = await deps.zones.zones(anchors, criteria.idealMin, criteria.maxMin);
     const colonias = source
       .colonias()
-      .filter((c) => inMultiPolygon(c, zones.gold) || inMultiPolygon(c, zones.blue));
+      .filter((c) => inMultiPolygon(c, zones.gold) || inMultiPolygon(c, zones.blue))
+      .slice(0, deps.maxColonias ?? Number.POSITIVE_INFINITY);
     await emit({ agent: "orchestrator", type: "mission_started", payload: { colonias: colonias.map((c) => c.name) } });
     if (colonias.length === 0) {
       await status("orchestrator", "done", 0, "Tus zonas no tocan ninguna colonia donde sé buscar. Prueba subir el trayecto máximo o mover un lugar.");
@@ -139,8 +142,8 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
 
     // Explorador: lee todo lo de cada colonia y se queda con lo que cumple lo básico.
     await status("explorer", "working", 0, `Buscando en ${plural(colonias.length, "colonia", "colonias")}. Fuente: ${source.label}.`);
-    const byColonia: SourceListing[][] = [];
-    for (const colonia of colonias) byColonia.push(await source.search(colonia));
+    // Todas las colonias a la vez; el orden del resultado sigue al de las colonias.
+    const byColonia: SourceListing[][] = await Promise.all(colonias.map((colonia) => source.search(colonia, criteria)));
     const read = byColonia.flat();
     const fits = (item: SourceListing) =>
       item.listing.beds >= criteria.beds &&

@@ -245,3 +245,47 @@ describe("runMission", () => {
     expect(store.events("m1").filter((e) => e.type === "mission_error")).toHaveLength(1);
   });
 });
+
+describe("runMission con un buscador real", () => {
+  const OTRA: Colonia = { name: "Narvarte Oriente", alcaldia: "Benito Juárez", lat: 19.391, lng: -99.161 };
+
+  it("le pasa la ficha al buscador y busca las colonias a la vez", async () => {
+    const recibidas: unknown[] = [];
+    let enCurso = 0;
+    let maximo = 0;
+    const { run } = setup([sample()], {
+      source: {
+        label: "prueba",
+        colonias: () => [NARVARTE, OTRA],
+        search: async (_c, ficha) => {
+          recibidas.push(ficha);
+          enCurso += 1;
+          maximo = Math.max(maximo, enCurso);
+          await new Promise((r) => setTimeout(r, 5));
+          enCurso -= 1;
+          return [];
+        },
+      },
+    });
+    await run();
+    expect(recibidas).toEqual([criteria, criteria]);
+    expect(maximo).toBe(2);
+  });
+
+  it("con maxColonias busca solo en las primeras", async () => {
+    const buscadas: string[] = [];
+    const { run } = setup([], {
+      maxColonias: 1,
+      source: {
+        label: "prueba",
+        colonias: () => [NARVARTE, OTRA],
+        search: async (c) => {
+          buscadas.push(c.name);
+          return [];
+        },
+      },
+    });
+    await run();
+    expect(buscadas).toEqual([NARVARTE.name]);
+  });
+});
