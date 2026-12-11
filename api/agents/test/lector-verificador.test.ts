@@ -63,6 +63,11 @@ test("el mismo depa publicado dos veces en el mismo portal es duplicado", async 
   assert.equal(r.checks.get("inmuebles24:B")!.status, "duplicate");
 });
 
+test("sin colonia no se puede decir que dos anuncios sean el mismo", async () => {
+  const r = await verificar([a({ sourceId: "A", colonia: null, title: "Departamento en renta" }), a({ sourceId: "B", colonia: null, title: "Departamento en renta" })], {}, { jacobs: jacobs(), emitir: () => {} });
+  assert.equal(r.checks.get("inmuebles24:B")!.status, "ok");
+});
+
 test("precio muy abajo de la mediana es sospechoso", async () => {
   const r = await verificar([a({ price: 10000 })], { "Roma Norte": 20000 }, { jacobs: jacobs(), emitir: () => {} });
   assert.equal(r.checks.get("inmuebles24:1")!.status, "suspicious");

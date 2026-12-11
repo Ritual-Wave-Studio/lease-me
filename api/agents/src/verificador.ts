@@ -33,7 +33,7 @@ function jaccard(a: string, b: string): number {
 const rango = (a: JacobsAnuncio) => { const i = PRIORIDAD.indexOf(a.source); return i < 0 ? 99 : i; };
 
 function esDuplicado(a: JacobsAnuncio, b: JacobsAnuncio): boolean {
-  if (id(a) === id(b) || norm(a.colonia) !== norm(b.colonia) || a.price === null || a.price !== b.price) return false;
+  if (id(a) === id(b) || !norm(a.colonia) || norm(a.colonia) !== norm(b.colonia) || a.price === null || a.price !== b.price) return false;
   if (a.m2 !== null && b.m2 !== null && Math.abs(a.m2 - b.m2) > 2) return false;
   const textoA = a.description ?? a.title ?? "";
   const textoB = b.description ?? b.title ?? "";
