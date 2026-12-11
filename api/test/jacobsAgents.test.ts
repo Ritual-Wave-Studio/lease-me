@@ -138,6 +138,31 @@ describe("jacobsAgents · buscador", () => {
     expect(found.map((i) => i.listing.sourceId)).toEqual([ok.sourceId]);
   });
 
+  it("deja fuera los anuncios de otro estado que el portal mezcla con la colonia", async () => {
+    const ags = anuncio({
+      source: "lamudi",
+      title: "Departamento en zona centro, Aguascalientes.",
+      colonia: "Zona Centro",
+      alcaldia: null,
+      evidence: [{ field: "colonia", value: "Zona Centro", quote: "Zona Centro, Aguascalientes, Aguascalientes" }],
+    });
+    const otroSinTitulo = anuncio({
+      source: "lamudi",
+      title: "Departamento en renta",
+      colonia: "Centro",
+      alcaldia: null,
+      evidence: [{ field: "colonia", value: "Centro", quote: "Centro, Querétaro, Querétaro" }],
+    });
+    const enCalleDurango = anuncio({
+      title: "Depa en calle Durango",
+      colonia: "Roma Norte",
+      evidence: [{ field: "colonia", value: "Roma Norte", quote: "Roma Norte, Cuauhtémoc" }],
+    });
+    const { source } = jacobsAgents({ jacobs: fake({ byPortal: { lamudi: [ags, otroSinTitulo], inmuebles24: [enCalleDurango] } }).jacobs, colonias: [ROMA] });
+    const found = await source.search(ROMA, criteria);
+    expect(found.map((i) => i.listing.sourceId)).toEqual([enCalleDurango.sourceId]);
+  });
+
   it("si el investigador no responde, falla en vez de devolver una lista vacía", async () => {
     const { source } = jacobsAgents({ jacobs: fake({ down: true }).jacobs, colonias: [ROMA] });
     await expect(source.search(ROMA, criteria)).rejects.toThrow(/investigador/i);
