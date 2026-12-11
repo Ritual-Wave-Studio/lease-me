@@ -1,0 +1,240 @@
+import type { MissionEvent, MissionResult, Zones } from "@leaseme/shared";
+import type { FastifyInstance } from "fastify";
+import { afterEach, describe, expect, it } from "vitest";
+import { catalogSource } from "../src/adapters/catalogSource";
+import { circleZones } from "../src/adapters/circleZones";
+import { estimateRoutes } from "../src/adapters/estimateRoutes";
+import { memoryStore } from "../src/adapters/memoryStore";
+import { buildApp, type AppDeps } from "../src/http/app";
+import type { MissionStore } from "../src/ports";
+import { anchors, criteria } from "./helpers";
+
+let app: FastifyInstance | null = null;
+afterEach(async () => {
+  await app?.close();
+  app = null;
+});
+
+async function start(over: Partial<AppDeps> = {}) {
+  const store = over.store ?? memoryStore();
+  app = buildApp({
+    store,
+    source: catalogSource(),
+    routes: estimateRoutes(),
+    pois: { label: "ninguno", near: async (points) => points.map(() => []) },
+    zones: circleZones(),
+    replayMaxGapMs: 0,
+    ...over,
+  });
+  const base = await app.listen({ port: 0, host: "127.0.0.1" });
+  const post = (path: string, body: unknown) =>
+    fetch(base + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return { base, post, store };
+}
+
+/** Lee un SSE hasta que el servidor lo cierra. */
+async function readStream(url: string, headers: Record<string, string> = {}) {
+  const res = await fetch(url, { headers });
+  const text = await res.text();
+  const events = text
+    .split("\n\n")
+    .map((block) => block.split("\n").find((line) => line.startsWith("data: ")))
+    .filter((line): line is string => Boolean(line))
+    .map((line) => JSON.parse(line.slice(6)) as MissionEvent);
+  return { res, events, text };
+}
+
+async function waitDone(base: string, id: string): Promise<MissionResult> {
+  for (let i = 0; i < 200; i++) {
+    const result = (await (await fetch(`${base}/missions/${id}`)).json()) as MissionResult;
+    if (result.status !== "running") return result;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  throw new Error("la misión no terminó");
+}
+
+/** Ritmo con compuerta: la misión se detiene hasta que se abre. */
+function gate() {
+  let open: () => void = () => {};
+  const opened = new Promise<void>((r) => (open = r));
+  return { pace: () => opened, open };
+}
+
+describe("GET /health", () => {
+  it("dice que está viva y qué fuentes usa", async () => {
+    const { base } = await start();
+    const body = await (await fetch(`${base}/health`)).json();
+    expect(body).toEqual({ ok: true, source: "catálogo de muestra", routes: "estimación por distancia", pois: "ninguno" });
+  });
+});
+
+describe("POST /zones", () => {
+  it("devuelve las zonas de las anclas", async () => {
+    const { post } = await start();
+    const res = await post("/zones", { anchors, idealMin: 30, maxMin: 45 });
+    expect(res.status).toBe(200);
+    const zones = (await res.json()) as Zones;
+    expect(zones.gold?.type).toBe("MultiPolygon");
+    expect(zones.approximateAnchorIds).toEqual(["a1", "a2"]);
+  });
+
+  it.each([
+    ["sin anclas", { anchors: [], idealMin: 30, maxMin: 45 }],
+    ["máximo menor que el ideal", { anchors, idealMin: 45, maxMin: 30 }],
+    ["máximo arriba del tope", { anchors, idealMin: 30, maxMin: 90 }],
+    ["latitud imposible", { anchors: [{ ...anchors[0], lat: 190 }], idealMin: 30, maxMin: 45 }],
+    ["medio desconocido", { anchors: [{ ...anchors[0], mode: "cohete" }], idealMin: 30, maxMin: 45 }],
+    ["hora mal escrita", { anchors: [{ ...anchors[0], arriveAt: "9am" }], idealMin: 30, maxMin: 45 }],
+    ["demasiadas anclas", { anchors: Array.from({ length: 9 }, () => anchors[0]), idealMin: 30, maxMin: 45 }],
+  ])("rechaza %s con 400", async (_name, body) => {
+    const { post } = await start();
+    const res = await post("/zones", body);
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toEqual(expect.any(String));
+  });
+});
+
+describe("POST /missions", () => {
+  it("lanza la misión y el resultado llega con cartas ordenadas", async () => {
+    const { base, post } = await start();
+    const res = await post("/missions", { anchors, criteria });
+    expect(res.status).toBe(200);
+    const { missionId } = (await res.json()) as { missionId: string };
+    expect(missionId).toMatch(/^[\w-]{8,}$/);
+    const result = await waitDone(base, missionId);
+    expect(result.status).toBe("done");
+    expect(result.cards.length).toBeGreaterThan(0);
+    const matches = result.cards.map((c) => c.match);
+    expect(matches).toEqual([...matches].sort((a, b) => b - a));
+    for (const card of result.cards) {
+      expect(card.listing.price + (card.listing.maintenance ?? 0)).toBeLessThanOrEqual(criteria.maxPrice);
+    }
+  });
+
+  it.each([
+    ["sin ficha", { anchors }],
+    ["presupuesto negativo", { anchors, criteria: { ...criteria, maxPrice: -1 } }],
+    ["chip con estado inventado", { anchors, criteria: { ...criteria, chips: { ...criteria.chips, parking: "quizá" } } }],
+    ["ideal igual al máximo", { anchors, criteria: { ...criteria, idealMin: 45, maxMin: 45 } }],
+    ["cuerpo que no es objeto", "hola"],
+  ])("rechaza %s con 400", async (_name, body) => {
+    const { post } = await start();
+    expect((await post("/missions", body)).status).toBe(400);
+  });
+
+  it("no guarda campos que no son del contrato", async () => {
+    const seen: unknown[] = [];
+    const store = memoryStore();
+    const spy: MissionStore = { ...store, create: (record) => (seen.push(record), store.create(record)) };
+    const { post } = await start({ store: spy });
+    await post("/missions", { anchors: [{ ...anchors[0], extra: "x" }], criteria: { ...criteria, admin: true } });
+    expect(JSON.stringify(seen)).not.toMatch(/extra|admin/);
+  });
+
+  it("con demasiadas misiones en curso responde 429", async () => {
+    const g = gate();
+    const { post } = await start({ pace: g.pace, maxRunning: 1 });
+    expect((await post("/missions", { anchors, criteria })).status).toBe(200);
+    const second = await post("/missions", { anchors, criteria });
+    expect(second.status).toBe(429);
+    g.open();
+  });
+});
+
+describe("GET /missions/:id", () => {
+  it("una misión que no existe da 404", async () => {
+    const { base } = await start();
+    for (const path of ["/missions/nope", "/missions/nope/events", "/missions/nope/replay"]) {
+      expect((await fetch(base + path)).status, path).toBe(404);
+    }
+  });
+});
+
+describe("GET /missions/:id/events", () => {
+  it("entrega todos los eventos por SSE y cierra al terminar", async () => {
+    const { base, post, store } = await start();
+    const { missionId } = (await (await post("/missions", { anchors, criteria })).json()) as { missionId: string };
+    await waitDone(base, missionId);
+    const { res, events, text } = await readStream(`${base}/missions/${missionId}/events`);
+    expect(res.headers.get("content-type")).toContain("text/event-stream");
+    expect(events).toEqual(store.events(missionId));
+    expect(events.at(-1)!.type).toBe("mission_done");
+    expect(text).toContain(`id: ${events.length}\n`);
+  });
+
+  it("si la misión sigue en curso, manda lo que hay y luego lo que va llegando, sin repetir", async () => {
+    const g = gate();
+    const { base, post } = await start({ pace: g.pace });
+    const { missionId } = (await (await post("/missions", { anchors, criteria })).json()) as { missionId: string };
+    const reading = readStream(`${base}/missions/${missionId}/events`);
+    await new Promise((r) => setTimeout(r, 30));
+    g.open();
+    const { events } = await reading;
+    expect(events.map((e) => e.seq)).toEqual(events.map((_, i) => i + 1));
+    expect(events.at(-1)!.type).toBe("mission_done");
+  });
+
+  it("lleva los encabezados de CORS para el front", async () => {
+    const { base, post } = await start({ corsOrigin: ["https://front.example"] });
+    const { missionId } = (await (await post("/missions", { anchors, criteria })).json()) as { missionId: string };
+    await waitDone(base, missionId);
+    const { res } = await readStream(`${base}/missions/${missionId}/events`, { Origin: "https://front.example" });
+    expect(res.headers.get("access-control-allow-origin")).toBe("https://front.example");
+    const preflight = await fetch(`${base}/missions`, {
+      method: "OPTIONS",
+      headers: { Origin: "https://front.example", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type" },
+    });
+    expect(preflight.headers.get("access-control-allow-origin")).toBe("https://front.example");
+    const other = await fetch(`${base}/health`, { headers: { Origin: "https://otro.example" } });
+    expect(other.headers.get("access-control-allow-origin")).toBeNull();
+  });
+
+  it("cuando el cliente se va, deja de escuchar la misión", async () => {
+    const g = gate();
+    const inner = memoryStore();
+    let listening = 0;
+    const store: MissionStore = {
+      ...inner,
+      subscribe(id, listener) {
+        listening += 1;
+        const stop = inner.subscribe(id, listener);
+        return () => {
+          listening -= 1;
+          stop();
+        };
+      },
+    };
+    const { base, post } = await start({ pace: g.pace, store });
+    const { missionId } = (await (await post("/missions", { anchors, criteria })).json()) as { missionId: string };
+    const controller = new AbortController();
+    const res = await fetch(`${base}/missions/${missionId}/events`, { signal: controller.signal });
+    expect(res.status).toBe(200);
+    expect(listening).toBe(1);
+    controller.abort();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(listening).toBe(0);
+    g.open();
+  });
+});
+
+describe("GET /missions/:id/replay", () => {
+  it("repite los mismos eventos de una misión terminada", async () => {
+    const { base, post, store } = await start();
+    const { missionId } = (await (await post("/missions", { anchors, criteria })).json()) as { missionId: string };
+    await waitDone(base, missionId);
+    const { events } = await readStream(`${base}/missions/${missionId}/replay`);
+    expect(events).toEqual(store.events(missionId));
+  });
+
+  it("si la misión sigue en curso, repite lo que hay y continúa en vivo hasta el final", async () => {
+    const g = gate();
+    const { base, post } = await start({ pace: g.pace });
+    const { missionId } = (await (await post("/missions", { anchors, criteria })).json()) as { missionId: string };
+    const reading = readStream(`${base}/missions/${missionId}/replay`);
+    await new Promise((r) => setTimeout(r, 30));
+    g.open();
+    const { events } = await reading;
+    expect(events.map((e) => e.seq)).toEqual(events.map((_, i) => i + 1));
+    expect(events.at(-1)!.type).toBe("mission_done");
+  });
+});
