@@ -46,6 +46,26 @@ describe("safetyIndex", () => {
     expect(safetyIndex(data).at({ lat: 19.45, lng: -99.1 })).toBeNull();
   });
 
+  it("si dos colonias se enciman y una no tiene tasa, usa la que sí", () => {
+    const overlap: SafetyData = {
+      ...data,
+      colonias: [
+        { c: "Sin tasa", a: "X", n: 1, p: 10, r: null, l: null, g: [square(-99.16, 19.39)] },
+        { c: "Con tasa", a: "X", n: 30, p: 5000, r: 60, l: "media", g: [square(-99.16, 19.39)] },
+      ],
+    };
+    expect(safetyIndex(overlap).at({ lat: 19.39, lng: -99.16 })?.colonia).toBe("Con tasa");
+  });
+
+  it("un punto dentro de un hueco de la colonia no toma sus números", () => {
+    const withHole: SafetyData = {
+      ...data,
+      colonias: [{ c: "Dona", a: "X", n: 30, p: 5000, r: 60, l: "media", g: [[...square(-99.16, 19.39), ...square(-99.16, 19.39, 0.002)]] }],
+    };
+    expect(safetyIndex(withHole).at({ lat: 19.39, lng: -99.16 })).toBeNull();
+    expect(safetyIndex(withHole).at({ lat: 19.397, lng: -99.16 })?.colonia).toBe("Dona");
+  });
+
   it("el archivo incluido trae las colonias de la CDMX con su periodo", () => {
     const real = loadSafety();
     expect(real.colonias.length).toBeGreaterThan(1500);

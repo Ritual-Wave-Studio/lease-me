@@ -81,6 +81,13 @@ describe("runMission", () => {
     expect(plain.payload.card.safety).toBeNull();
   });
 
+  it("si el índice de seguridad falla, la carta sale sin ese dato y la misión sigue", async () => {
+    const broken = setup([sample()], { safety: { label: "roto", at: () => { throw new Error("boom"); } } });
+    const events = await broken.run();
+    expect(ofType(events, "card_ready")[0].payload.card.safety).toBeNull();
+    expect(events.at(-1)?.type).toBe("mission_done");
+  });
+
   it("solo reporta anuncios que cumplen recámaras, baños, m² y presupuesto", async () => {
     const ok = sample();
     const { run } = setup([

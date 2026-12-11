@@ -20,7 +20,7 @@ export interface SafetyData {
     /** Delitos por cada 10 mil habitantes; nulo si casi no vive nadie ahí. */
     r: number | null;
     l: SafetyLevel | null;
-    /** Polígonos (solo anillo exterior), [lng, lat]. */
+    /** Polígonos con sus huecos, [lng, lat]. */
     g: number[][][][];
   }[];
 }
@@ -51,8 +51,11 @@ export function safetyIndex(data: SafetyData = loadSafety()): SafetyProvider {
   return {
     label: "Fiscalía CDMX (datos abiertos)",
     at(point: LatLng): Safety | null {
+      // Algunas colonias se enciman: se usa la primera que tenga tasa.
       const hit = colonias.find(
         (c) =>
+          c.l !== null &&
+          c.r !== null &&
           point.lng >= c.box[0] &&
           point.lat >= c.box[1] &&
           point.lng <= c.box[2] &&

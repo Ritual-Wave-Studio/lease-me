@@ -236,6 +236,15 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
     await status("curator", "working", 0, "Calculando el match y armando las cartas.");
     const uniqueListings = unique.map((item) => item.listing);
     const cards: Card[] = [];
+    // La seguridad es un dato extra: si el índice falla, la carta sale sin él.
+    const safetyAt = (p: { lat: number; lng: number }) => {
+      try {
+        return deps.safety?.at({ lat: p.lat, lng: p.lng }) ?? null;
+      } catch (error) {
+        deps.log?.(error);
+        return null;
+      }
+    };
     for (const [i, { item, commutes }] of inZone.entries()) {
       const facts = chipFacts(item.facts);
       if (mustCheck(criteria.chips, facts).excluded) {
@@ -261,7 +270,7 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
           median: medianFor(item.listing, uniqueListings),
           mapLooksGold: inMultiPolygon(item.listing, zones.gold),
         }),
-        safety: deps.safety?.at({ lat: item.listing.lat, lng: item.listing.lng }) ?? null,
+        safety: safetyAt(item.listing),
       });
     }
     cards.sort((a, b) => a.match - b.match);
