@@ -13,6 +13,7 @@ import { jacobsAgents } from "./adapters/jacobsAgents";
 import { nominatimGeocoder } from "./adapters/nominatimGeocoder";
 import { supabaseAuth } from "./adapters/supabaseAuth";
 import { gastoDiario } from "./mcp/servicio";
+import { cardDetails, type CardDetails } from "./mission/detail";
 import type { ListingSource, PoiProvider, SafetyProvider, RouteProvider, Verifier, ZoneProvider } from "./ports";
 
 type Env = Record<string, string | undefined>;
@@ -21,7 +22,13 @@ type Env = Record<string, string | undefined>;
  * Quién busca y verifica los anuncios. Con JACOBS_MCP_URL y JACOBS_MCP_TOKEN, los agentes
  * que llaman a Jacobs; sin ellos, el catálogo de muestra y las reglas locales.
  */
-export function listingAgents(env: Env): { source: ListingSource; verifier?: Verifier; timeoutMs: number } {
+export function listingAgents(env: Env): {
+  source: ListingSource;
+  verifier?: Verifier;
+  timeoutMs: number;
+  detailsOnDemand?: boolean;
+  details?: CardDetails;
+} {
   const catalog = catalogSource();
   const timeout = Number(env.MISSION_TIMEOUT_MS);
   if (!env.JACOBS_MCP_URL || !env.JACOBS_MCP_TOKEN) {
@@ -37,8 +44,9 @@ export function listingAgents(env: Env): { source: ListingSource; verifier?: Ver
   const agents = jacobsAgents({
     jacobs,
     // Toda la CDMX, con las del catálogo primero; 10 por misión, mitad dorada y mitad azul.
-    // Sin HIGH_CRIME=1 se saltan las colonias de incidencia alta: menos búsquedas que pagar.
-    colonias: coloniasCdmx(loadSafety(), catalog.colonias(), { skipHigh: env.HIGH_CRIME !== "1" }),
+    // Con AVOID_HIGH_CRIME=1 se saltan las colonias del 10 % más violento (menos búsquedas, pero
+    // quedan fuera colonias céntricas con muchas rentas, como Roma o Juárez).
+    colonias: coloniasCdmx(loadSafety(), catalog.colonias(), { skipHigh: env.AVOID_HIGH_CRIME === "1" }),
     maxColonias: 10,
     facebook: env.LISTINGS_FACEBOOK === "1",
     ...(env.GEOCODER === "none" ? {} : { geocoder: nominatimGeocoder() }),
@@ -47,7 +55,9 @@ export function listingAgents(env: Env): { source: ListingSource; verifier?: Ver
   const source = cached
     ? { ...agents.source, label: `${agents.source.label}; caché de ${days} ${days === 1 ? "día" : "días"}` }
     : agents.source;
-  return { ...agents, source, timeoutMs: timeout > 0 ? timeout : 480_000 };
+  // La página de cada anuncio (lo caro) se lee al abrir la carta, salvo DETAILS=mission.
+  const detailsOnDemand = env.DETAILS !== "mission";
+  return { ...agents, source, timeoutMs: timeout > 0 ? timeout : 480_000, detailsOnDemand, details: cardDetails() };
 }
 
 /** Conector MCP: solo con LEASEME_MCP_TOKENS (separados por coma). Tope diario en LEASEME_TOPE_DIARIO_USD, 25 por omisión. */

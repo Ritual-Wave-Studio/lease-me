@@ -7,6 +7,7 @@ import { montarMcp } from "../../mcp/src/montar.ts";
 import { crearServidorMcp } from "../../mcp/src/servidor.ts";
 import type { GastoDiario } from "../../mcp/src/servicio.ts";
 import { servicioMision } from "../mcp/servicio";
+import { readCardDetail } from "../mission/detail";
 import { runMission, type MissionDeps } from "../mission/runner";
 import type { MissionRecord } from "../ports";
 import { InvalidRequest, parseAnchors, parseBody, parseCriteria, parseMinutes } from "./validate";
@@ -108,6 +109,20 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     const result = store.result(request.params.id);
     return result ?? reply.code(404).send({ error: "No existe esa misión" });
   });
+
+  /** Completa una carta con la página de su anuncio. Cuesta, así que pide sesión igual que lanzar. */
+  app.post(
+    "/missions/:id/cards/:cardId/detail",
+    async (request: FastifyRequest<{ Params: { id: string; cardId: string } }>, reply) => {
+      if (deps.requireUser) {
+        const m = /^Bearer\s+(.+)$/i.exec(request.headers.authorization ?? "");
+        const ok = m ? await deps.requireUser(m[1].trim()).catch(() => false) : false;
+        if (!ok) return reply.code(401).send({ error: "Inicia sesión para ver el detalle." });
+      }
+      const card = await readCardDetail(missionDeps, request.params.id, request.params.cardId);
+      return card ? { card } : reply.code(404).send({ error: "No existe esa carta" });
+    },
+  );
 
   /** Abre un SSE. Devuelve cómo escribir un evento y cómo saber si el cliente sigue ahí. */
   function openStream(reply: FastifyReply) {

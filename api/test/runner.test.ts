@@ -2,6 +2,7 @@ import type { MissionEvent, Poi, Zones } from "@leaseme/shared";
 import { describe, expect, it } from "vitest";
 import { memoryStore } from "../src/adapters/memoryStore";
 import { circle } from "../src/geo";
+import { cardDetails, readCardDetail } from "../src/mission/detail";
 import { runMission, type MissionDeps } from "../src/mission/runner";
 import type { Colonia, RouteQuery, SourceListing } from "../src/ports";
 import { anchors, criteria, sample } from "./helpers";
@@ -336,6 +337,47 @@ describe("runMission", () => {
     const events = await run();
     expect(seen).toEqual([[cheap.listing.id]]);
     expect(ofType(events, "card_ready")[0].payload.card.listing.deposit).toBe(12345);
+  });
+
+  it("con detalle bajo demanda no lee páginas en la misión; las lee al pedir el detalle de una carta", async () => {
+    const item = sample({ lat: 19.39 });
+    const seen: string[][] = [];
+    const details = cardDetails();
+    const { run } = setup([], {
+      detailsOnDemand: true,
+      details,
+      source: {
+        label: "con detalle",
+        colonias: () => [NARVARTE],
+        search: async () => [item],
+        enrich: async (items) => {
+          seen.push(items.map((i) => i.listing.id));
+          return items.map((i) => ({ ...i, listing: { ...i.listing, deposit: 12345 } }));
+        },
+      },
+    });
+    const events = await run();
+    expect(seen).toEqual([]);
+    const reader = ofType(events, "agent_status").filter((e) => e.agent === "reader" && e.payload.status === "done");
+    expect(reader[0].payload.note).toMatch(/al abrir/);
+    const [ready] = ofType(events, "card_ready");
+    expect(ready.payload.card.listing.deposit).toBeUndefined();
+
+    const deps = { source: { label: "x", colonias: () => [], search: async () => [], enrich: async (items: SourceListing[]) => {
+      seen.push(items.map((i) => i.listing.id));
+      return items.map((i) => ({ ...i, listing: { ...i.listing, deposit: 12345 } }));
+    } }, details };
+    const card = await readCardDetail(deps, "m1", ready.payload.card.id);
+    expect(seen).toEqual([[item.listing.id]]);
+    expect(card?.id).toBe(ready.payload.card.id);
+    expect(card?.listing.deposit).toBe(12345);
+    expect(card?.commutes).toEqual(ready.payload.card.commutes);
+    expect(card?.safety).toEqual(ready.payload.card.safety);
+    // La segunda vez ya está leída: no se vuelve a pagar.
+    await readCardDetail(deps, "m1", ready.payload.card.id);
+    expect(seen).toHaveLength(1);
+    expect(await readCardDetail(deps, "m1", "c-otra")).toBeNull();
+    expect(await readCardDetail(deps, "otra", ready.payload.card.id)).toBeNull();
   });
 
   it("el lector no gasta en anuncios que quedan fuera de tu tiempo máximo", async () => {

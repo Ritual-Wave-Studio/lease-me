@@ -7,6 +7,7 @@ import { estimateRoutes } from "../src/adapters/estimateRoutes";
 import { memoryStore } from "../src/adapters/memoryStore";
 import { buildApp, type AppDeps } from "../src/http/app";
 import { gastoDiario } from "../src/mcp/servicio";
+import { cardDetails } from "../src/mission/detail";
 import type { MissionStore } from "../src/ports";
 import { anchors, criteria } from "./helpers";
 
@@ -153,6 +154,27 @@ describe("POST /missions", () => {
     const second = await post("/missions", { anchors, criteria });
     expect(second.status).toBe(429);
     g.open();
+  });
+});
+
+describe("POST /missions/:id/cards/:cardId/detail", () => {
+  it("lee la página del anuncio de esa carta y la devuelve completa; si no existe, 404", async () => {
+    const catalog = catalogSource();
+    const { base, post } = await start({
+      detailsOnDemand: true,
+      details: cardDetails(),
+      source: { ...catalog, enrich: async (items) => items.map((i) => ({ ...i, listing: { ...i.listing, deposit: 777 } })) },
+    });
+    const { missionId } = (await (await post("/missions", { anchors, criteria })).json()) as { missionId: string };
+    const result = await waitDone(base, missionId);
+    const first = result.cards[0];
+    expect(first.listing.deposit).not.toBe(777);
+    const res = await post(`/missions/${missionId}/cards/${first.id}/detail`, {});
+    expect(res.status).toBe(200);
+    const { card } = (await res.json()) as { card: typeof first };
+    expect(card.id).toBe(first.id);
+    expect(card.listing.deposit).toBe(777);
+    expect((await post(`/missions/${missionId}/cards/c-nope/detail`, {})).status).toBe(404);
   });
 });
 

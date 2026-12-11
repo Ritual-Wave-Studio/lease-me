@@ -1,3 +1,4 @@
+import type { CardDetails } from "./detail";
 import {
   comparablePrice,
   medianFor,
@@ -56,6 +57,10 @@ export interface MissionDeps {
   maxPerZone?: number;
   /** Plazo de toda la misión. Al vencer termina en error. */
   timeoutMs?: number;
+  /** No leer la página de cada anuncio en la misión: se lee al abrir la carta (readCardDetail). */
+  detailsOnDemand?: boolean;
+  /** Dónde guardar lo necesario para completar una carta después. */
+  details?: CardDetails;
 }
 
 type EventBody = MissionEvent extends infer E
@@ -201,9 +206,11 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
 
     // Lector: completa el detalle solo de lo que quedó dentro de tu tiempo, si el buscador sabe hacerlo.
     await status("reader", "working", 0, "Leyendo cada anuncio y guardando la cita de cada dato.");
-    let readerNote = "Lo que un anuncio no dice queda como pregunta para el mensaje.";
+    let readerNote = deps.detailsOnDemand
+      ? "La página de cada anuncio se lee al abrir su carta; mientras, lo que no dice el listado queda como pregunta."
+      : "Lo que un anuncio no dice queda como pregunta para el mensaje.";
     let detailed: SourceListing[] | null = null;
-    if (source.enrich && inZone.length > 0) {
+    if (source.enrich && !deps.detailsOnDemand && inZone.length > 0) {
       try {
         detailed = await source.enrich(inZone.map(({ item }) => item));
       } catch (error) {
@@ -296,18 +303,18 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
         );
         continue;
       }
-      cards.push({
-        ...buildCard({
-          source: item,
-          anchors,
-          criteria,
-          commutes,
-          pois: places[i],
-          median: medianFor(item.listing, uniqueListings),
-          mapLooksGold: inMultiPolygon(item.listing, zones.gold),
-        }),
-        safety: safetyAt(item.listing),
-      });
+      const input = {
+        source: item,
+        anchors,
+        criteria,
+        commutes,
+        pois: places[i],
+        median: medianFor(item.listing, uniqueListings),
+        mapLooksGold: inMultiPolygon(item.listing, zones.gold),
+      };
+      const card: Card = { ...buildCard(input), safety: safetyAt(item.listing) };
+      deps.details?.remember(record.missionId, input, card);
+      cards.push(card);
     }
     // Se entregan las mejores de cada zona, hasta el tope por zona.
     const perZone = deps.maxPerZone ?? DEFAULT_MAX_PER_ZONE;
