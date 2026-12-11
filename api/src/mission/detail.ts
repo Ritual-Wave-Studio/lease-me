@@ -76,7 +76,7 @@ async function readOnce(
   // El punto se queda donde se midieron los trayectos.
   const source = { ...fresh, listing: { ...fresh.listing, lat: old.lat, lng: old.lng } };
   const input = { ...entry.input, source };
-  const card: Card = { ...buildCard(input), safety: entry.card.safety };
+  const card: Card = { ...buildCard(input), safety: entry.card.safety, ...(entry.card.isNew ? { isNew: true } : {}) };
   deps.details!.set(missionId, cardId, { input, card, read: true });
   return card;
 }

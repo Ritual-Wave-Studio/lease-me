@@ -37,6 +37,12 @@ const RETURN_DEPART_AT = "18:30";
 const DEFAULT_MAX_CANDIDATES = 150;
 /** Si lo guardado da al menos esto, no se buscan colonias nuevas (salvo "buscar otras"). */
 const ENOUGH_FROM_CACHE = 20;
+/** Colonias doradas guardadas que se vuelven a buscar por misión, para ver anuncios nuevos. */
+const MAX_REFRESH = 5;
+/** Las primeras doradas se refrescan con 24 h; las demás doradas con 48 h. Las azules no. */
+const TOP_GOLD = 5;
+const REFRESH_TOP_MS = 24 * 3_600_000;
+const REFRESH_REST_MS = 48 * 3_600_000;
 /** Con al menos tantos anuncios vistos y ninguno en el presupuesto, la colonia no se vuelve a buscar. */
 const MIN_SEEN_TO_SKIP = 5;
 /** Cuántas colonias de la zona se revisan en el caché. */
@@ -168,15 +174,32 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
     // Se revisan las primeras de la zona por prioridad, no las cientos que puede tocar una isócrona.
     const checked = ordered.slice(0, MAX_CACHE_CHECK);
     let cachedFlags = checked.map(() => false);
-    if (source.cachedAmong) {
-      try {
+    let ages: (number | null)[] = checked.map(() => null);
+    try {
+      if (source.cachedAges) {
+        const got = await source.cachedAges(checked, criteria);
+        if (got.length === checked.length) {
+          ages = got;
+          cachedFlags = got.map((a) => a !== null);
+        }
+      } else if (source.cachedAmong) {
         const flags = await source.cachedAmong(checked, criteria);
         if (flags.length === checked.length) cachedFlags = flags;
-      } catch (error) {
-        deps.log?.(error);
       }
+    } catch (error) {
+      deps.log?.(error);
     }
     const cachedColonias = checked.filter((_, i) => cachedFlags[i]);
+    // Doradas guardadas hace rato: se vuelven a buscar para no perder anuncios nuevos.
+    const goldRank = new Map(goldColonias.map((c, i) => [c, i]));
+    const refreshColonias = checked
+      .filter((c, i) => {
+        const rank = goldRank.get(c);
+        const age = ages[i];
+        if (rank === undefined || age === null || age === undefined) return false;
+        return age > (rank < TOP_GOLD ? REFRESH_TOP_MS : REFRESH_REST_MS);
+      })
+      .slice(0, MAX_REFRESH);
     // Colonias donde ya se vieron varios anuncios y ninguno entra en el presupuesto: no se paga por buscarlas.
     let pricey = new Set<Colonia>();
     const notCached = ordered.filter((c) => !cachedColonias.includes(c));
@@ -193,8 +216,8 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
       }
     }
     const freshColonias = notCached.filter((c) => !pricey.has(c)).slice(0, limit);
-    const colonias = source.cachedAmong ? [...cachedColonias, ...freshColonias] : ordered.slice(0, limit);
-    await emit({ agent: "orchestrator", type: "mission_started", payload: { colonias: colonias.map((c) => c.name) } });
+    const colonias = source.cachedAmong || source.cachedAges ? [...cachedColonias, ...freshColonias] : ordered.slice(0, limit);
+    await emit({ agent: "orchestrator", type: "mission_started", payload: { colonias: colonias.map((c) => c.name), zoneColonias: ordered.length } });
     if (colonias.length === 0) {
       await status("orchestrator", "done", 0, "Tus zonas no tocan ninguna colonia donde sé buscar. Prueba subir el trayecto máximo o mover un lugar.");
       await emit({ agent: "curator", type: "mission_done", payload: { cards: 0, discarded: 0 } });
@@ -227,11 +250,40 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
       (await Promise.all(list.map(searchOne))).map((group) =>
         group.filter((item) => !seen.has(item.listing.id) && seen.add(item.listing.id)),
       );
-    let byColonia = await searchAll(source.cachedAmong ? cachedColonias : colonias);
-    if (source.cachedAmong) {
+    const usesCache = Boolean(source.cachedAmong || source.cachedAges);
+    // Lo que trae un refresco y no estaba en lo guardado de esa colonia es nuevo.
+    const newIds = new Set<string>();
+    if (refreshColonias.length > 0) {
+      await status("explorer", "working", 0, `Buscando novedades en ${plural(refreshColonias.length, "colonia dorada", "colonias doradas")} que guardé hace más de un día.`);
+    }
+    const refreshOne = async (colonia: Colonia) => {
+      const old = new Set((await source.search(colonia, criteria)).map((i) => i.listing.id));
+      try {
+        const group = await source.search(colonia, criteria, { refresh: true });
+        for (const item of group) if (!old.has(item.listing.id)) newIds.add(item.listing.id);
+        if (deps.archive && group.length > 0) await deps.archive.record(group, colonia).catch((error) => deps.log?.(error));
+        return group;
+      } catch (error) {
+        deps.log?.(error);
+        return source.search(colonia, criteria);
+      }
+    };
+    const seenFilter = (groups: SourceListing[][]) =>
+      groups.map((group) => group.filter((item) => !seen.has(item.listing.id) && seen.add(item.listing.id)));
+    let byColonia = usesCache
+      ? seenFilter(await Promise.all(cachedColonias.map((c) => (refreshColonias.includes(c) ? refreshOne(c) : searchOne(c)))))
+      : await searchAll(colonias);
+    if (refreshColonias.length > 0) {
+      await status("explorer", "working", 0, newIds.size > 0 ? `${plural(newIds.size, "anuncio nuevo", "anuncios nuevos")} desde la última vez.` : "Sin anuncios nuevos desde la última vez.");
+    }
+    let explored = usesCache ? cachedColonias.length : colonias.length;
+    if (usesCache) {
       const fromCache = byColonia.flat().filter(fits).length;
       // Solo se paga por colonias nuevas si lo guardado no alcanza o si el usuario pidió otras.
-      if (criteria.more || fromCache < ENOUGH_FROM_CACHE) byColonia = [...byColonia, ...(await searchAll(freshColonias))];
+      if (criteria.more || fromCache < ENOUGH_FROM_CACHE) {
+        byColonia = [...byColonia, ...(await searchAll(freshColonias))];
+        explored += freshColonias.length;
+      }
     }
     if (deps.rented) {
       try {
@@ -385,7 +437,7 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
         median: medianFor(item.listing, uniqueListings),
         mapLooksGold: inMultiPolygon(item.listing, zones.gold),
       };
-      const card: Card = { ...buildCard(input), safety: safetyAt(item.listing) };
+      const card: Card = { ...buildCard(input), safety: safetyAt(item.listing), ...(newIds.has(item.listing.id) ? { isNew: true } : {}) };
       deps.details?.remember(record.missionId, input, card);
       cards.push(card);
     }
@@ -406,7 +458,7 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
     const gold = cards.filter((c) => c.zone === "gold").length;
     await status("curator", "done", cards.length, `${plural(cards.length, "carta lista", "cartas listas")}: ${gold} en zona dorada y ${cards.length - gold} en zona azul.` +
         (left > 0 ? ` Me quedé con las ${perZone} mejores de cada zona.` : ""));
-    await emit({ agent: "curator", type: "mission_done", payload: { cards: cards.length, discarded: discardedCount } });
+    await emit({ agent: "curator", type: "mission_done", payload: { cards: cards.length, discarded: discardedCount, colonias: explored } });
   };
 
   // Si algo falla o se cuelga, la misión termina en error: nunca se queda "en curso".

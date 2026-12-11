@@ -46,7 +46,10 @@ export interface ListingSource {
   /** Cuáles de estas colonias ya tienen su búsqueda guardada y vigente (repetirla no cuesta). */
   cachedAmong?(colonias: Colonia[], criteria: Criteria): Promise<boolean[]>;
   /** Los anuncios de renta de una colonia. La ficha sirve para acotar la búsqueda; el filtro final lo hace la misión. */
-  search(colonia: Colonia, criteria: Criteria): Promise<SourceListing[]>;
+  /** Edad en ms de lo guardado de cada colonia; nulo si no está guardada. */
+  cachedAges?(colonias: Colonia[], criteria: Criteria): Promise<(number | null)[]>;
+  /** Con refresh, vuelve a pagar la búsqueda aunque esté guardada, para ver anuncios nuevos. */
+  search(colonia: Colonia, criteria: Criteria, opts?: { refresh?: boolean }): Promise<SourceListing[]>;
   /** Lector: completa el detalle de los candidatos. Devuelve la misma lista, en el mismo orden. */
   enrich?(items: SourceListing[]): Promise<SourceListing[]>;
 }

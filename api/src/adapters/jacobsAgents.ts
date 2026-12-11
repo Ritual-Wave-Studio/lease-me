@@ -19,6 +19,8 @@ const MAX_FROM_COLONIA_METERS = 3000;
 
 /** Lecturas de página por colonia para anuncios a los que el listado no les trae lo básico. */
 const DEFAULT_DETAIL_READS = 4;
+/** Lo más que da el investigador por portal y colonia (no tiene página 2). */
+const MAX_PER_PORTAL = 30;
 const BASICS = ["price", "m2", "beds", "baths"] as const;
 
 interface Original {
@@ -236,7 +238,11 @@ function median(values: number[]): number | null {
 
 export function jacobsAgents(opts: {
   /** Con hasSearch (el caché delante), la misión sabe qué colonias ya están guardadas. */
-  jacobs: ClienteJacobs & { hasSearches?(inputs: BuscarAnunciosIn[]): Promise<boolean[]> };
+  jacobs: ClienteJacobs & {
+    hasSearches?(inputs: BuscarAnunciosIn[]): Promise<boolean[]>;
+    searchAges?(inputs: BuscarAnunciosIn[]): Promise<(number | null)[]>;
+    refrescarAnuncios?: ClienteJacobs["buscarAnuncios"];
+  };
   colonias: Colonia[];
   /** Facebook Marketplace como quinta fuente. */
   facebook?: boolean;
@@ -255,6 +261,11 @@ export function jacobsAgents(opts: {
     min_m2: criteria.minM2,
   });
   const hasSearches = jacobs.hasSearches?.bind(jacobs);
+  const searchAges = jacobs.searchAges?.bind(jacobs);
+  const baseInputs = (colonias: Colonia[], criteria: Criteria) => {
+    const filtros = filtrosDe(criteria);
+    return colonias.flatMap((c) => PORTALES_BASE.map((portal) => ({ colonia: c.name, alcaldia: c.alcaldia, portal, filtros })));
+  };
 
   const source: ListingSource = {
     label: `Jacobs (Inmuebles24, Vivanuncios y Pincali, con Lamudi y Trovit de reserva; ${opts.geocoder ? "ubicación por dirección cuando el anuncio la trae, si no" : "ubicación"} aproximada por colonia)`,
@@ -273,15 +284,31 @@ export function jacobsAgents(opts: {
           },
         }
       : {}),
+    ...(searchAges
+      ? {
+          // Edad de lo guardado: la del portal base más viejo; nulo si alguno falta o venció.
+          async cachedAges(colonias: Colonia[], criteria: Criteria) {
+            const ages = await searchAges(baseInputs(colonias, criteria));
+            return colonias.map((_, i) => {
+              const mine = ages.slice(i * PORTALES_BASE.length, (i + 1) * PORTALES_BASE.length);
+              return mine.some((a) => a === null) ? null : Math.max(...(mine as number[]));
+            });
+          },
+        }
+      : {}),
 
-    async search(colonia: Colonia, criteria: Criteria) {
+    async search(colonia: Colonia, criteria: Criteria, searchOpts: { refresh?: boolean } = {}) {
+      // Al refrescar se vuelve a pagar la búsqueda aunque esté guardada, para ver anuncios nuevos.
+      const investigator =
+        searchOpts.refresh && jacobs.refrescarAnuncios ? { ...jacobs, buscarAnuncios: jacobs.refrescarAnuncios.bind(jacobs) } : jacobs;
       const found = await explorar(
         [{ nombre: colonia.name, alcaldia: colonia.alcaldia, centro: { lat: colonia.lat, lng: colonia.lng } }],
         {
-          jacobs,
+          jacobs: investigator,
           emitir: noop,
           facebook: opts.facebook ?? false,
           filtros: filtrosDe(criteria),
+          maxPorPortal: MAX_PER_PORTAL,
         },
       );
       if (found.anuncios.length === 0 && (found.jacobsCaido || found.topeDiario)) {

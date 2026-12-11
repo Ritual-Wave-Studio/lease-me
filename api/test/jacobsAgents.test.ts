@@ -392,6 +392,32 @@ describe("jacobsAgents · ubicación", () => {
     expect(asked.slice(0, 3)).toEqual(["inmuebles24", "vivanuncios", "pincali"].map((p) => `${p}|Roma Norte|${Math.round(criteria.maxPrice * 1.5)}`));
   });
 
+  it("cachedAges: la edad de una colonia guardada es la de su portal base más viejo", async () => {
+    const base = fake({ byPortal: {} }).jacobs;
+    const ages: Record<string, number> = { inmuebles24: 1000, vivanuncios: 5000, pincali: 3000 };
+    const jacobs = {
+      ...base,
+      hasSearches: async (inputs: { colonia: string }[]) => inputs.map(() => true),
+      searchAges: async (inputs: { portal: string; colonia: string }[]) =>
+        inputs.map((i) => (i.colonia === "Roma Norte" ? ages[i.portal]! : i.portal === "pincali" ? null : 10)),
+    };
+    const { source } = jacobsAgents({ jacobs, colonias: [ROMA] });
+    expect(await source.cachedAges!([ROMA, { ...ROMA, name: "Otra" }], criteria)).toEqual([5000, null]);
+  });
+
+  it("pide 30 anuncios por portal y, al refrescar, vuelve a pagar la búsqueda", async () => {
+    const f = fake({ byPortal: {} });
+    const refreshed: string[] = [];
+    const jacobs = { ...f.jacobs, refrescarAnuncios: async (i: Parameters<ClienteJacobs["buscarAnuncios"]>[0]) => { refreshed.push(i.portal); return f.jacobs.buscarAnuncios(i); } };
+    const { source } = jacobsAgents({ jacobs, colonias: [ROMA] });
+    await source.search(ROMA, criteria);
+    expect(f.searches[0]!.max).toBe(30);
+    expect(refreshed).toEqual([]);
+    await source.search(ROMA, criteria, { refresh: true });
+    expect(refreshed).toEqual(["inmuebles24", "vivanuncios", "pincali", "lamudi", "trovit"].slice(0, refreshed.length));
+    expect(refreshed.length).toBeGreaterThanOrEqual(3);
+  });
+
   it("sin caché delante del investigador, no hay cachedAmong", () => {
     const { source } = jacobsAgents({ jacobs: fake({ byPortal: {} }).jacobs, colonias: [ROMA] });
     expect(source.cachedAmong).toBeUndefined();

@@ -466,6 +466,17 @@ describe("runMission", () => {
     expect(a?.id).toBe(b?.id);
   });
 
+  it("leer el detalle conserva la insignia de nuevo", async () => {
+    const item = sample({ lat: 19.39 });
+    const details = cardDetails();
+    const { run } = setup([], { detailsOnDemand: true, details, source: { label: "x", colonias: () => [NARVARTE], search: async () => [item] } });
+    const [ready] = ofType(await run(), "card_ready");
+    const entry = details.get("m1", ready.payload.card.id)!;
+    details.set("m1", ready.payload.card.id, { ...entry, card: { ...entry.card, isNew: true } });
+    const deps = { source: { label: "x", colonias: () => [], search: async () => [], enrich: async (items: SourceListing[]) => items }, details };
+    expect((await readCardDetail(deps, "m1", ready.payload.card.id))?.isNew).toBe(true);
+  });
+
   it("no ofrece anuncios que alguien marcó como rentados", async () => {
     const libre = sample();
     const rentado = sample();
@@ -625,5 +636,74 @@ describe("runMission", () => {
     details.set("m1", "c1", { ...entry, read: true });
     expect(details.get("m1", "c1")).toBeUndefined();
     expect(details.get("m2", "c1")).toBeDefined();
+  });
+
+  describe("refresco de las colonias doradas", () => {
+    const H = 3_600_000;
+    const at = (name: string, lng: number): Colonia => ({ ...NARVARTE, name, lng });
+    function refreshSetup(cols: Colonia[], ages: Record<string, number | null>, perColonia = 3) {
+      const refreshed: string[] = [];
+      const searched: string[] = [];
+      const store = memoryStore();
+      const deps: MissionDeps = {
+        store,
+        source: {
+          label: "con edades",
+          maxColonias: 2,
+          colonias: () => cols,
+          cachedAmong: async (list) => list.map((c) => (ages[c.name] ?? null) !== null),
+          cachedAges: async (list) => list.map((c) => ages[c.name] ?? null),
+          search: async (c, _crit, opts) => {
+            (opts?.refresh ? refreshed : searched).push(c.name);
+            const base = Array.from({ length: perColonia }, (_, i) => sample({ id: `${c.name}-${i}`, colonia: c.name }));
+            return opts?.refresh ? [...base, sample({ id: `${c.name}-nuevo`, colonia: c.name })] : base;
+          },
+        },
+        routes: { label: "fijo", route: async (q) => (q.mode === "car" ? { minutes: carMinutes(q), freeFlowMinutes: 20 } : { minutes: 12 }) },
+        pois: { label: "fijo", near: async (points) => points.map(() => [poi]) },
+        zones: { zones: async () => zones },
+      };
+      const record = { missionId: "r1", anchors, criteria };
+      store.create(record);
+      return { run: () => runMission(deps, record).then(() => store.events("r1")), refreshed, searched };
+    }
+
+    it("vuelve a buscar las doradas guardadas hace más de 24 h y marca como nuevo lo que no estaba", async () => {
+      const { run, refreshed } = refreshSetup([at("A", -99.16), at("B", -99.161)], { A: 30 * H, B: 10 * H });
+      const events = await run();
+      expect(refreshed).toEqual(["A"]);
+      const cards = ofType(events, "card_ready").map((e) => e.payload.card);
+      expect(cards.find((c) => c.listing.id === "A-nuevo")?.isNew).toBe(true);
+      expect(cards.filter((c) => c.isNew)).toHaveLength(1);
+      const notes = ofType(events, "agent_status").map((e) => e.payload.note ?? "");
+      expect(notes.some((n) => /novedades/.test(n))).toBe(true);
+      expect(notes.some((n) => /1 anuncio nuevo/.test(n))).toBe(true);
+    });
+
+    it("refresca a lo más 5 colonias y nunca las azules", async () => {
+      const gold = Array.from({ length: 7 }, (_, i) => at(`G${i}`, -99.16 + i * 0.0005));
+      const blue = at("Azul", -99.135);
+      const ages = Object.fromEntries([...gold, blue].map((c) => [c.name, 72 * H]));
+      const { run, refreshed } = refreshSetup([...gold, blue], ages);
+      await run();
+      expect(refreshed).toHaveLength(5);
+      expect(refreshed).not.toContain("Azul");
+    });
+
+    it("las doradas que no son de las primeras esperan 48 h", async () => {
+      const gold = Array.from({ length: 6 }, (_, i) => at(`G${i}`, -99.16 + i * 0.0005));
+      const ages = Object.fromEntries(gold.map((c) => [c.name, 30 * H]));
+      const { run, refreshed } = refreshSetup(gold, ages);
+      await run();
+      expect(refreshed.sort()).toEqual(["G0", "G1", "G2", "G3", "G4"].slice(0, refreshed.length));
+      expect(refreshed).not.toContain("G5");
+    });
+
+    it("la misión dice cuántas colonias de la zona exploró", async () => {
+      const { run } = refreshSetup([at("A", -99.16), at("B", -99.161), at("C", -99.159)], { A: 1 * H, B: null, C: null }, 3);
+      const events = await run();
+      expect(ofType(events, "mission_started")[0]!.payload).toMatchObject({ zoneColonias: 3 });
+      expect(ofType(events, "mission_done")[0]!.payload).toMatchObject({ colonias: 3 });
+    });
   });
 });

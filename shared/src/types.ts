@@ -158,6 +158,8 @@ export interface Card {
   questions: string[];
   /** Seguridad de la colonia; nulo si no hay datos de esa zona. */
   safety?: Safety | null;
+  /** Apareció al volver a buscar una colonia que ya estaba guardada. */
+  isNew?: boolean;
 }
 
 export interface Zones {
@@ -190,7 +192,7 @@ interface EventBase {
 }
 
 export type MissionEvent =
-  | (EventBase & { type: "mission_started"; payload: { colonias: string[] } })
+  | (EventBase & { type: "mission_started"; payload: { colonias: string[]; zoneColonias?: number } })
   | (EventBase & {
       type: "agent_status";
       payload: { status: "working" | "done"; count: number; note?: string };
@@ -201,5 +203,5 @@ export type MissionEvent =
     })
   | (EventBase & { type: "listing_discarded"; payload: Discarded })
   | (EventBase & { type: "card_ready"; payload: { card: Card } })
-  | (EventBase & { type: "mission_done"; payload: { cards: number; discarded: number } })
+  | (EventBase & { type: "mission_done"; payload: { cards: number; discarded: number; colonias?: number } })
   | (EventBase & { type: "mission_error"; payload: { message: string } });

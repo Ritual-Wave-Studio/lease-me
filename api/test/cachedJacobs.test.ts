@@ -156,4 +156,33 @@ describe("cachedJacobs", () => {
     expect(await c.hasSearches([query(), query({ colonia: "Otra" })])).toEqual([true, false]);
     expect(full).toBe(0);
   });
+
+  it("searchAges da la edad de cada búsqueda vigente, o nulo si falta o venció", async () => {
+    const { jacobs } = fakeJacobs();
+    let clock = 0;
+    const c = cachedJacobs(jacobs, { cache: memoryCache(), ttlMs: 4 * DAY, now: () => clock });
+    await c.buscarAnuncios(query());
+    clock = DAY;
+    await c.buscarAnuncios(query({ colonia: "Narvarte" }));
+    clock = 2 * DAY;
+    expect(await c.searchAges([query(), query({ colonia: "Narvarte" }), query({ colonia: "Nada" })])).toEqual([2 * DAY, DAY, null]);
+  });
+
+  it("refrescar vuelve a pagar aunque esté guardada y deja la nueva en la caché", async () => {
+    const { jacobs, calls } = fakeJacobs();
+    let clock = 0;
+    const c = cachedJacobs(jacobs, { cache: memoryCache(), ttlMs: 4 * DAY, now: () => clock });
+    await c.buscarAnuncios(query());
+    clock = 2 * DAY;
+    await c.refrescarAnuncios(query());
+    expect(calls.buscar).toBe(2);
+    expect(await c.searchAges([query()])).toEqual([0]);
+  });
+
+  it("dos misiones que piden la misma búsqueda a la vez pagan una sola", async () => {
+    const { jacobs, calls } = fakeJacobs();
+    const c = cachedJacobs(jacobs, { cache: memoryCache(), ttlMs: 4 * DAY, now: () => 0 });
+    await Promise.all([c.refrescarAnuncios(query()), c.refrescarAnuncios(query()), c.buscarAnuncios(query({ colonia: "Otra" })), c.buscarAnuncios(query({ colonia: "Otra" }))]);
+    expect(calls.buscar).toBe(2);
+  });
 });

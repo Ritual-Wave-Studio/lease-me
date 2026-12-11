@@ -1,6 +1,6 @@
 // Caché compartido delante del investigador: una búsqueda de colonia y portal, o la lectura
 // de un anuncio, se paga una vez y se reutiliza para cualquier usuario mientras siga vigente.
-import type { BuscarAnunciosIn, BuscarAnunciosOut, LeerAnuncioOut } from "../../agents/src/contrato-jacobs.ts";
+import type { BuscarAnunciosIn, BuscarAnunciosOut, JacobsError, LeerAnuncioOut } from "../../agents/src/contrato-jacobs.ts";
 import type { ClienteJacobs } from "../../agents/src/jacobs.ts";
 
 /** Almacén de llave y valor con fecha. Puede vivir en memoria, Redis o una tabla. */
@@ -45,6 +45,10 @@ export type CachedJacobs = ClienteJacobs & {
   hasSearch(input: BuscarAnunciosIn): Promise<boolean>;
   /** Lo mismo para muchas búsquedas, en pocas consultas al almacén. */
   hasSearches(inputs: BuscarAnunciosIn[]): Promise<boolean[]>;
+  /** Edad en ms de cada búsqueda vigente; nulo si falta o venció. */
+  searchAges(inputs: BuscarAnunciosIn[]): Promise<(number | null)[]>;
+  /** Vuelve a pagar la búsqueda aunque esté guardada (para ver anuncios nuevos) y la guarda. */
+  refrescarAnuncios(input: BuscarAnunciosIn): Promise<BuscarAnunciosOut | JacobsError>;
 }
 
 export function cachedJacobs(
@@ -78,6 +82,20 @@ export function cachedJacobs(
     }
   }
 
+  // Candado: si dos misiones piden la misma búsqueda a la vez, se paga una sola.
+  const inFlight = new Map<string, Promise<BuscarAnunciosOut | JacobsError>>();
+  const pay = (key: string, input: BuscarAnunciosIn) => {
+    const pending = inFlight.get(key);
+    if (pending) return pending;
+    const run = (async () => {
+      const out = await jacobs.buscarAnuncios(input);
+      if (!("error" in out) && !out.parcial) await write(key, out);
+      return out;
+    })().finally(() => inFlight.delete(key));
+    inFlight.set(key, run);
+    return run;
+  };
+
   // m² mínimo fuera de la llave: se filtra después, y así más fichas comparten la búsqueda.
   const searchKey = (input: BuscarAnunciosIn) => {
     const filtros = { ...input.filtros, max_price: bucket(input.filtros.max_price), min_m2: null };
@@ -100,28 +118,36 @@ export function cachedJacobs(
     },
 
     async hasSearches(inputs: BuscarAnunciosIn[]) {
+      return (await this.searchAges(inputs)).map((age) => age !== null);
+    },
+
+    async searchAges(inputs: BuscarAnunciosIn[]) {
       const keys = inputs.map((i) => searchKey(i).key);
       try {
         // Para saber si siguen vigentes basta la fecha: no se baja el contenido de cada búsqueda.
-        if (opts.cache.stampsMany) {
-          const stamps = await opts.cache.stampsMany(keys);
-          return keys.map((k) => (stamps.has(k) ? fresh({ storedAt: stamps.get(k)! }, opts.ttlMs) : false));
-        }
-        const hits = await readMany(opts.cache, keys);
-        return keys.map((k) => fresh(hits.get(k) ?? null, opts.ttlMs));
+        let stamps: Map<string, number>;
+        if (opts.cache.stampsMany) stamps = await opts.cache.stampsMany(keys);
+        else stamps = new Map([...(await readMany(opts.cache, keys))].map(([k, v]) => [k, v.storedAt] as const));
+        return keys.map((k) => {
+          const at = stamps.get(k);
+          return at !== undefined && fresh({ storedAt: at }, opts.ttlMs) ? now() - at : null;
+        });
       } catch (error) {
         opts.log?.(error);
-        return keys.map(() => false);
+        return keys.map(() => null);
       }
+    },
+
+    async refrescarAnuncios(input: BuscarAnunciosIn) {
+      const { key, filtros } = searchKey(input);
+      return pay(key, { ...input, filtros });
     },
 
     async buscarAnuncios(input: BuscarAnunciosIn) {
       const { key, filtros } = searchKey(input);
       const hit = await read<BuscarAnunciosOut>(key);
       if (hit) return { ...hit, costo_usd: 0 };
-      const out = await jacobs.buscarAnuncios({ ...input, filtros });
-      if (!("error" in out) && !out.parcial) await write(key, out);
-      return out;
+      return pay(key, { ...input, filtros });
     },
 
     async leerAnuncio(input) {

@@ -210,6 +210,8 @@ export const es = {
   duel_tie: "Empate: van parejas en todo lo que comparamos.",
   duel_change: "Cambiar rival",
   close: "Cerrar",
+  new_badge: "Nuevo",
+  colonias_explored: "{n} de {total} colonias de tu zona exploradas",
   duel_reading: "Leyendo la ficha completa de las dos para comparar mejor…",
   duel_gone: "Ese duelo ya no está disponible.",
   aval_yes: "no pide",

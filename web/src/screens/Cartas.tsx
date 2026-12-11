@@ -30,6 +30,12 @@ export function Cartas({ client }: { client?: Partial<Pick<MissionClient, "getCa
   const [hidden, setHidden] = useState<PoiCategory[]>([]);
   const [pickingRival, setPickingRival] = useState(false);
   const [zoneFilter, setZoneFilter] = useState<ZoneFilter>("all");
+  // Cuántas colonias de la zona se exploraron (guardadas más las buscadas ahora).
+  const started = mission.events.find((e) => e.type === "mission_started");
+  const done = mission.events.find((e) => e.type === "mission_done");
+  const zoneTotal = started?.type === "mission_started" ? started.payload.zoneColonias : undefined;
+  const exploredN = done?.type === "mission_done" ? done.payload.colonias : undefined;
+  const explored = zoneTotal !== undefined && exploredN !== undefined ? { n: exploredN, total: zoneTotal } : null;
 
   const inHand = mission.cards.filter((c) => !dismissed.includes(c.id)).sort(byHand);
   const visible = zoneFilter === "all" ? inHand : inHand.filter((c) => c.zone === zoneFilter);
@@ -141,6 +147,7 @@ export function Cartas({ client }: { client?: Partial<Pick<MissionClient, "getCa
             </button>
           </div>
         )}
+        {explored && <p className="muted small">{t(lang, "colonias_explored", explored)}</p>}
         <HandList cards={visible} selectedId={selected?.id ?? null} liked={liked} lang={lang} onSelect={select} />
         {client?.startMission && (
           <button type="button" className="btn" disabled={searchingMore} onClick={() => void searchMore()}>

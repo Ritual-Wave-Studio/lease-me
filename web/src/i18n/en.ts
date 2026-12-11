@@ -212,6 +212,8 @@ export const en: Record<TextKey, string> = {
   duel_tie: "Tie: they are even on everything we compare.",
   duel_change: "Change rival",
   close: "Close",
+  new_badge: "New",
+  colonias_explored: "{n} of {total} neighborhoods in your zone explored",
   duel_reading: "Reading both full listings to compare them better…",
   duel_gone: "That duel is no longer available.",
   aval_yes: "not required",

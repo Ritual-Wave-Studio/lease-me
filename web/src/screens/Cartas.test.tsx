@@ -214,4 +214,20 @@ describe("Cartas", () => {
     expect(link).toHaveAttribute("href", "https://www.inmuebles24.com/x");
     expect(link).toHaveAttribute("target", "_blank");
   });
+
+  it("marca con Nuevo las cartas que salieron al volver a buscar", () => {
+    renderWithStore(<Cartas />, withCards([{ ...g1, isNew: true }, g2]));
+    const gold = screen.getByRole("list", { name: "Zona dorada" });
+    const [first, second] = within(gold).getAllByRole("button");
+    expect([first, second].filter((b) => /Nuevo/.test(b.textContent ?? ""))).toHaveLength(1);
+  });
+
+  it("dice cuántas colonias de la zona exploró la misión", () => {
+    const events = [
+      { missionId: "m1", seq: 1, at: 0, agent: "orchestrator", type: "mission_started", payload: { colonias: ["A"], zoneColonias: 80 } },
+      { missionId: "m1", seq: 2, at: 1, agent: "curator", type: "mission_done", payload: { cards: 2, discarded: 0, colonias: 32 } },
+    ];
+    renderWithStore(<Cartas />, withCards([g1, g2], { mission: { ...initialState.mission, id: "m1", status: "done", cards: [g1, g2], events } }));
+    expect(screen.getByText(/32 de 80 colonias de tu zona exploradas/)).toBeInTheDocument();
+  });
 });
