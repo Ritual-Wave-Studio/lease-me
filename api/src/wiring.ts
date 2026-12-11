@@ -3,6 +3,7 @@ import type { GastoDiario } from "../mcp/src/servicio.ts";
 import { catalogSource } from "./adapters/catalogSource";
 import { jacobsAgents } from "./adapters/jacobsAgents";
 import { nominatimGeocoder } from "./adapters/nominatimGeocoder";
+import { supabaseAuth } from "./adapters/supabaseAuth";
 import { gastoDiario } from "./mcp/servicio";
 import type { ListingSource, Verifier } from "./ports";
 
@@ -35,4 +36,10 @@ export function mcpConfig(env: Env): { tokens: string[]; gasto: GastoDiario } | 
   if (tokens.length === 0) return undefined;
   const tope = Number(env.LEASEME_TOPE_DIARIO_USD);
   return { tokens, gasto: gastoDiario({ topeUsd: tope > 0 ? tope : 25 }) };
+}
+
+/** Sesión obligatoria para lanzar misiones: solo con SUPABASE_URL y SUPABASE_KEY (la llave pública). */
+export function authConfig(env: Env): ((token: string) => Promise<boolean>) | undefined {
+  if (!env.SUPABASE_URL || !env.SUPABASE_KEY) return undefined;
+  return supabaseAuth({ url: env.SUPABASE_URL, key: env.SUPABASE_KEY });
 }

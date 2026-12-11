@@ -21,6 +21,8 @@ export interface AppDeps extends MissionDeps {
   logger?: boolean;
   /** Conector MCP en /mcp. Sin tokens no se monta. */
   mcp?: { tokens: string[]; gasto: GastoDiario };
+  /** Si está, lanzar una misión pide una sesión válida (Authorization: Bearer). */
+  requireUser?: (token: string) => Promise<boolean>;
 }
 
 const HEARTBEAT_MS = 15_000;
@@ -35,7 +37,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   const replayMaxGapMs = deps.replayMaxGapMs ?? 1500;
   const missionDeps: MissionDeps = { ...deps, log: deps.log ?? ((error) => app.log.error(error)) };
 
-  app.register(cors, { origin: deps.corsOrigin ?? true, methods: ["GET", "POST", "OPTIONS"], allowedHeaders: ["Content-Type", "Idempotency-Key"] });
+  app.register(cors, { origin: deps.corsOrigin ?? true, methods: ["GET", "POST", "OPTIONS"], allowedHeaders: ["Content-Type", "Idempotency-Key", "Authorization"] });
 
   app.setErrorHandler((error, _request, reply) => {
     const status = (error as { statusCode?: number }).statusCode;
@@ -78,6 +80,12 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   const launched = new Map<string, string>();
 
   app.post("/missions", async (request, reply) => {
+    if (deps.requireUser) {
+      const m = /^Bearer\s+(.+)$/i.exec(request.headers.authorization ?? "");
+      if (!m || !(await deps.requireUser(m[1].trim()))) {
+        return reply.code(401).send({ error: "Inicia sesión para lanzar una misión." });
+      }
+    }
     const header = request.headers["idempotency-key"];
     const key = typeof header === "string" && header.length > 0 && header.length <= 100 ? header : null;
     const known = key ? launched.get(key) : undefined;
