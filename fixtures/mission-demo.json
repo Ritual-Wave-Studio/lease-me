@@ -1,0 +1,2847 @@
+{
+  "anchors": [
+    {
+      "id": "a1",
+      "label": "Trabajo",
+      "kind": "work",
+      "lat": 19.428,
+      "lng": -99.163,
+      "arriveAt": "09:00",
+      "mode": "car"
+    },
+    {
+      "id": "a2",
+      "label": "Casa de Dani",
+      "kind": "partner",
+      "lat": 19.35,
+      "lng": -99.162,
+      "arriveAt": "08:30",
+      "mode": "transit"
+    }
+  ],
+  "criteria": {
+    "maxPrice": 20000,
+    "beds": 2,
+    "baths": 1,
+    "minM2": 50,
+    "idealMin": 30,
+    "maxMin": 45,
+    "chips": {
+      "pet_small": "must",
+      "pet_large": "off",
+      "furnished": "off",
+      "parking": "nice",
+      "terrace": "nice",
+      "elevator": "off",
+      "no_aval": "off"
+    }
+  },
+  "zones": {
+    "gold": {
+      "type": "MultiPolygon",
+      "coordinates": [
+        [
+          [
+            [
+              -99.185,
+              19.368
+            ],
+            [
+              -99.15,
+              19.368
+            ],
+            [
+              -99.15,
+              19.402
+            ],
+            [
+              -99.185,
+              19.402
+            ],
+            [
+              -99.185,
+              19.368
+            ]
+          ]
+        ]
+      ]
+    },
+    "blue": {
+      "type": "MultiPolygon",
+      "coordinates": [
+        [
+          [
+            [
+              -99.2,
+              19.345
+            ],
+            [
+              -99.13,
+              19.345
+            ],
+            [
+              -99.13,
+              19.416
+            ],
+            [
+              -99.2,
+              19.416
+            ],
+            [
+              -99.2,
+              19.345
+            ]
+          ],
+          [
+            [
+              -99.185,
+              19.368
+            ],
+            [
+              -99.185,
+              19.402
+            ],
+            [
+              -99.15,
+              19.402
+            ],
+            [
+              -99.15,
+              19.368
+            ],
+            [
+              -99.185,
+              19.368
+            ]
+          ]
+        ]
+      ]
+    },
+    "approximateAnchorIds": [
+      "a2"
+    ]
+  },
+  "events": [
+    {
+      "missionId": "demo",
+      "seq": 1,
+      "at": 0,
+      "agent": "orchestrator",
+      "type": "mission_started",
+      "payload": {
+        "colonias": [
+          "Del Valle Centro",
+          "Narvarte Poniente",
+          "Nápoles",
+          "Del Valle Sur",
+          "Portales Sur",
+          "Álamos"
+        ]
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 2,
+      "at": 600,
+      "agent": "orchestrator",
+      "type": "agent_status",
+      "payload": {
+        "status": "done",
+        "count": 6,
+        "note": "Armé el plan: 6 colonias entre tu zona dorada y tu zona azul."
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 3,
+      "at": 1200,
+      "agent": "explorer",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 0,
+        "note": "Buscando en 4 portales."
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 4,
+      "at": 2000,
+      "agent": "explorer",
+      "type": "listing_found",
+      "payload": {
+        "listingId": "l4",
+        "source": "portal_4",
+        "title": "Depa de dos baños en calle tranquila"
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 5,
+      "at": 2100,
+      "agent": "explorer",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 1
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 6,
+      "at": 2700,
+      "agent": "explorer",
+      "type": "listing_found",
+      "payload": {
+        "listingId": "l8",
+        "source": "portal_2",
+        "title": "Departamento con balcón cerca de Parque Hundido"
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 7,
+      "at": 2800,
+      "agent": "explorer",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 2
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 8,
+      "at": 3400,
+      "agent": "explorer",
+      "type": "listing_found",
+      "payload": {
+        "listingId": "l1",
+        "source": "portal_1",
+        "title": "Departamento con balcón cerca de Parque Hundido"
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 9,
+      "at": 3500,
+      "agent": "explorer",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 3
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 10,
+      "at": 4100,
+      "agent": "explorer",
+      "type": "listing_found",
+      "payload": {
+        "listingId": "l5",
+        "source": "portal_1",
+        "title": "Departamento amplio con terraza cerca del mercado"
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 11,
+      "at": 4200,
+      "agent": "explorer",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 4
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 12,
+      "at": 4800,
+      "agent": "explorer",
+      "type": "listing_found",
+      "payload": {
+        "listingId": "l9",
+        "source": "portal_3",
+        "title": "Loft nuevo en Santa Fe"
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 13,
+      "at": 4900,
+      "agent": "explorer",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 5
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 14,
+      "at": 5500,
+      "agent": "explorer",
+      "type": "listing_found",
+      "payload": {
+        "listingId": "l2",
+        "source": "portal_2",
+        "title": "Depa remodelado con roof garden privado"
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 15,
+      "at": 5600,
+      "agent": "explorer",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 6
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 16,
+      "at": 6200,
+      "agent": "explorer",
+      "type": "listing_found",
+      "payload": {
+        "listingId": "l6",
+        "source": "portal_2",
+        "title": "Depa en planta alta con mucha luz"
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 17,
+      "at": 6300,
+      "agent": "explorer",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 7
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 18,
+      "at": 6900,
+      "agent": "explorer",
+      "type": "listing_found",
+      "payload": {
+        "listingId": "l10",
+        "source": "portal_4",
+        "title": "Depa en Narvarte Oriente, edificio sin mascotas"
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 19,
+      "at": 7000,
+      "agent": "explorer",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 8
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 20,
+      "at": 7600,
+      "agent": "explorer",
+      "type": "listing_found",
+      "payload": {
+        "listingId": "l3",
+        "source": "portal_3",
+        "title": "Departamento iluminado a dos cuadras de Insurgentes"
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 21,
+      "at": 7700,
+      "agent": "explorer",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 9
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 22,
+      "at": 8300,
+      "agent": "explorer",
+      "type": "listing_found",
+      "payload": {
+        "listingId": "l7",
+        "source": "portal_1",
+        "title": "Depa de 2 recámaras en Del Valle a $7,500"
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 23,
+      "at": 8400,
+      "agent": "explorer",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 10
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 24,
+      "at": 9400,
+      "agent": "explorer",
+      "type": "agent_status",
+      "payload": {
+        "status": "done",
+        "count": 10,
+        "note": "Encontré 10 anuncios que cumplen recámaras, baños y presupuesto."
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 25,
+      "at": 9800,
+      "agent": "reader",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 0,
+        "note": "Leyendo cada anuncio y guardando la cita de cada dato."
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 26,
+      "at": 10400,
+      "agent": "reader",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 1
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 27,
+      "at": 11000,
+      "agent": "reader",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 2
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 28,
+      "at": 11600,
+      "agent": "reader",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 3
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 29,
+      "at": 12200,
+      "agent": "reader",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 4
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 30,
+      "at": 12800,
+      "agent": "reader",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 5
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 31,
+      "at": 13400,
+      "agent": "reader",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 6
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 32,
+      "at": 14000,
+      "agent": "reader",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 7
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 33,
+      "at": 14600,
+      "agent": "reader",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 8
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 34,
+      "at": 15200,
+      "agent": "reader",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 9
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 35,
+      "at": 15800,
+      "agent": "reader",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 10
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 36,
+      "at": 16600,
+      "agent": "reader",
+      "type": "agent_status",
+      "payload": {
+        "status": "done",
+        "count": 10,
+        "note": "Leí los 10 anuncios. Lo que no dicen queda como pregunta para el mensaje."
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 37,
+      "at": 17000,
+      "agent": "verifier",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 0,
+        "note": "Comparando precios contra la mediana y buscando duplicados."
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 38,
+      "at": 18200,
+      "agent": "verifier",
+      "type": "listing_discarded",
+      "payload": {
+        "listingId": "l7",
+        "title": "Depa de 2 recámaras en Del Valle a $7,500",
+        "status": "suspicious",
+        "reason": "Cuesta 57% menos que la mediana de la colonia y pide el depósito antes de la visita."
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 39,
+      "at": 18300,
+      "agent": "verifier",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 4
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 40,
+      "at": 19600,
+      "agent": "verifier",
+      "type": "listing_discarded",
+      "payload": {
+        "listingId": "l8",
+        "title": "Departamento con balcón cerca de Parque Hundido",
+        "status": "duplicate",
+        "reason": "Es el mismo anuncio que ya salió en otro portal: misma colonia, precio y m²."
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 41,
+      "at": 21000,
+      "agent": "verifier",
+      "type": "agent_status",
+      "payload": {
+        "status": "done",
+        "count": 10,
+        "note": "8 anuncios pasaron. Descarté uno sospechoso y uno duplicado."
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 42,
+      "at": 21400,
+      "agent": "commutes",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 0,
+        "note": "Midiendo trayectos en hora pico a Trabajo y a Casa de Dani."
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 43,
+      "at": 21500,
+      "agent": "neighborhood",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 0,
+        "note": "Buscando qué hay a 10 minutos a pie de cada depa."
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 44,
+      "at": 24000,
+      "agent": "commutes",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 4
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 45,
+      "at": 24200,
+      "agent": "neighborhood",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 4
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 46,
+      "at": 25400,
+      "agent": "commutes",
+      "type": "listing_discarded",
+      "payload": {
+        "listingId": "l9",
+        "title": "Loft nuevo en Santa Fe",
+        "status": "out_of_zone",
+        "reason": "Queda a 58 min de tu ancla Trabajo."
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 47,
+      "at": 27800,
+      "agent": "commutes",
+      "type": "agent_status",
+      "payload": {
+        "status": "done",
+        "count": 8,
+        "note": "Medí ida y regreso de 8 depas. Uno quedó fuera por tiempo."
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 48,
+      "at": 28200,
+      "agent": "neighborhood",
+      "type": "agent_status",
+      "payload": {
+        "status": "done",
+        "count": 7,
+        "note": "Ubiqué súper, transporte, parques, salud, veterinarias y cafés."
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 49,
+      "at": 28600,
+      "agent": "curator",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 0,
+        "note": "Calculando el match y armando las cartas."
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 50,
+      "at": 29400,
+      "agent": "curator",
+      "type": "listing_discarded",
+      "payload": {
+        "listingId": "l10",
+        "title": "Depa en Narvarte Oriente, edificio sin mascotas",
+        "status": "must_not_met",
+        "reason": "El anuncio dice que no acepta mascotas y lo marcaste como indispensable."
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 51,
+      "at": 30400,
+      "agent": "curator",
+      "type": "card_ready",
+      "payload": {
+        "card": {
+          "id": "c6",
+          "listing": {
+            "id": "l6",
+            "source": "portal_2",
+            "sourceId": "demo-6",
+            "url": "https://example.com/anuncio/6",
+            "title": "Depa en planta alta con mucha luz",
+            "price": 13900,
+            "m2": 52,
+            "beds": 2,
+            "baths": 1,
+            "parking": 0,
+            "lat": 19.398,
+            "lng": -99.143,
+            "colonia": "Álamos",
+            "alcaldia": "Benito Juárez",
+            "photos": [],
+            "description": "Depa en planta alta con mucha luz. 52 m², 2 recámaras, 1 baño. Colonia Álamos.",
+            "publishedAt": "2026-12-01",
+            "publisher": "inmobiliaria",
+            "deposit": 13900
+          },
+          "evidence": [
+            {
+              "field": "price",
+              "value": "13900",
+              "quote": "Renta mensual $13,900"
+            },
+            {
+              "field": "maintenance",
+              "value": "no_dice"
+            },
+            {
+              "field": "deposit",
+              "value": "13900"
+            },
+            {
+              "field": "no_aval",
+              "value": "no_dice"
+            },
+            {
+              "field": "pet_small",
+              "value": "yes",
+              "quote": "Se permite una mascota chica"
+            },
+            {
+              "field": "parking",
+              "value": "no"
+            },
+            {
+              "field": "terrace",
+              "value": "no"
+            }
+          ],
+          "check": {
+            "status": "ok",
+            "reasons": []
+          },
+          "commutes": [
+            {
+              "anchorId": "a1",
+              "mode": "car",
+              "direction": "to",
+              "departAt": "08:37",
+              "minutes": 23,
+              "freeFlowMinutes": 16,
+              "trafficLevel": "moderate"
+            },
+            {
+              "anchorId": "a1",
+              "mode": "car",
+              "direction": "from",
+              "departAt": "18:30",
+              "minutes": 27,
+              "freeFlowMinutes": 16,
+              "trafficLevel": "heavy"
+            },
+            {
+              "anchorId": "a2",
+              "mode": "transit",
+              "direction": "to",
+              "departAt": "07:49",
+              "minutes": 41
+            },
+            {
+              "anchorId": "a2",
+              "mode": "transit",
+              "direction": "from",
+              "departAt": "18:30",
+              "minutes": 44
+            }
+          ],
+          "pois": [
+            {
+              "category": "shop",
+              "name": "Mercado Álamos",
+              "lat": 19.3949,
+              "lng": -99.1401,
+              "walkMin": 6
+            },
+            {
+              "category": "transit",
+              "name": "Estación de Metrobús Álamos",
+              "lat": 19.3932,
+              "lng": -99.1454,
+              "walkMin": 8
+            },
+            {
+              "category": "park",
+              "name": "Parque Álamos",
+              "lat": 19.3981,
+              "lng": -99.1453,
+              "walkMin": 4
+            },
+            {
+              "category": "health",
+              "name": "Farmacia con consultorio Álamos",
+              "lat": 19.3941,
+              "lng": -99.1527,
+              "walkMin": 14
+            },
+            {
+              "category": "food",
+              "name": "Café de barrio Álamos",
+              "lat": 19.4054,
+              "lng": -99.1512,
+              "walkMin": 15
+            },
+            {
+              "category": "pet",
+              "name": "Veterinaria Álamos",
+              "lat": 19.4088,
+              "lng": -99.1386,
+              "walkMin": 17
+            }
+          ],
+          "zone": "blue",
+          "zoneShifted": false,
+          "match": 46,
+          "matchParts": {
+            "commute": 0.2667,
+            "price": 1,
+            "nearby": 0.5,
+            "nice": 0
+          },
+          "pending": [],
+          "median": null,
+          "entryCost": {
+            "amount": 27800,
+            "estimated": false
+          },
+          "why": "Queda a 41 min de Casa de Dani, tu trayecto más largo. Cumple con mascota chica.",
+          "message": "Hola, vi su anuncio del departamento en Álamos de $13,900 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Cuánto es el mantenimiento y qué incluye? ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+          "questions": [
+            "¿Cuánto es el mantenimiento y qué incluye?",
+            "¿Piden aval o aceptan póliza jurídica?"
+          ]
+        }
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 52,
+      "at": 30500,
+      "agent": "curator",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 1
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 53,
+      "at": 31800,
+      "agent": "curator",
+      "type": "card_ready",
+      "payload": {
+        "card": {
+          "id": "c5",
+          "listing": {
+            "id": "l5",
+            "source": "portal_1",
+            "sourceId": "demo-5",
+            "url": "https://example.com/anuncio/5",
+            "title": "Departamento amplio con terraza cerca del mercado",
+            "price": 14700,
+            "m2": 64,
+            "beds": 2,
+            "baths": 1,
+            "parking": 1,
+            "lat": 19.369,
+            "lng": -99.151,
+            "colonia": "Portales Sur",
+            "alcaldia": "Benito Juárez",
+            "photos": [],
+            "description": "Departamento amplio con terraza cerca del mercado. 64 m², 2 recámaras, 1 baño. Colonia Portales Sur.",
+            "publishedAt": "2026-12-02",
+            "publisher": "particular",
+            "maintenance": 500,
+            "deposit": 14700
+          },
+          "evidence": [
+            {
+              "field": "price",
+              "value": "14700",
+              "quote": "Renta mensual $14,700"
+            },
+            {
+              "field": "maintenance",
+              "value": "500"
+            },
+            {
+              "field": "deposit",
+              "value": "14700"
+            },
+            {
+              "field": "no_aval",
+              "value": "no_dice"
+            },
+            {
+              "field": "pet_small",
+              "value": "yes",
+              "quote": "Acepta mascotas"
+            },
+            {
+              "field": "parking",
+              "value": "yes",
+              "quote": "Un cajón de estacionamiento"
+            },
+            {
+              "field": "terrace",
+              "value": "yes",
+              "quote": "Terraza con lavadero"
+            }
+          ],
+          "check": {
+            "status": "ok",
+            "reasons": []
+          },
+          "commutes": [
+            {
+              "anchorId": "a1",
+              "mode": "car",
+              "direction": "to",
+              "departAt": "08:21",
+              "minutes": 39,
+              "freeFlowMinutes": 19,
+              "trafficLevel": "very_heavy"
+            },
+            {
+              "anchorId": "a1",
+              "mode": "car",
+              "direction": "from",
+              "departAt": "18:30",
+              "minutes": 43,
+              "freeFlowMinutes": 19,
+              "trafficLevel": "very_heavy"
+            },
+            {
+              "anchorId": "a2",
+              "mode": "transit",
+              "direction": "to",
+              "departAt": "08:06",
+              "minutes": 24
+            },
+            {
+              "anchorId": "a2",
+              "mode": "transit",
+              "direction": "from",
+              "departAt": "18:30",
+              "minutes": 27
+            }
+          ],
+          "pois": [
+            {
+              "category": "shop",
+              "name": "Mercado Portales Sur",
+              "lat": 19.3674,
+              "lng": -99.1474,
+              "walkMin": 6
+            },
+            {
+              "category": "transit",
+              "name": "Estación de Metrobús Portales Sur",
+              "lat": 19.364,
+              "lng": -99.1512,
+              "walkMin": 7
+            },
+            {
+              "category": "food",
+              "name": "Café de barrio Portales Sur",
+              "lat": 19.3668,
+              "lng": -99.1571,
+              "walkMin": 9
+            },
+            {
+              "category": "health",
+              "name": "Farmacia con consultorio Portales Sur",
+              "lat": 19.3711,
+              "lng": -99.1532,
+              "walkMin": 5
+            },
+            {
+              "category": "pet",
+              "name": "Veterinaria Portales Sur",
+              "lat": 19.3728,
+              "lng": -99.1493,
+              "walkMin": 6
+            },
+            {
+              "category": "park",
+              "name": "Parque Portales Sur",
+              "lat": 19.3619,
+              "lng": -99.1583,
+              "walkMin": 14
+            }
+          ],
+          "zone": "blue",
+          "zoneShifted": true,
+          "match": 64,
+          "matchParts": {
+            "commute": 0.4,
+            "price": 0.662,
+            "nearby": 0.8333,
+            "nice": 1
+          },
+          "pending": [],
+          "median": {
+            "amount": 14200,
+            "scope": "colonia"
+          },
+          "entryCost": {
+            "amount": 29400,
+            "estimated": false
+          },
+          "why": "Queda a 39 min de Trabajo, tu trayecto más largo. Cumple con mascota chica y estacionamiento y terraza o jardín.",
+          "message": "Hola, vi su anuncio del departamento en Portales Sur de $14,700 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+          "questions": [
+            "¿Piden aval o aceptan póliza jurídica?"
+          ]
+        }
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 54,
+      "at": 31900,
+      "agent": "curator",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 2
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 55,
+      "at": 33200,
+      "agent": "curator",
+      "type": "card_ready",
+      "payload": {
+        "card": {
+          "id": "c1",
+          "listing": {
+            "id": "l1",
+            "source": "portal_1",
+            "sourceId": "demo-1",
+            "url": "https://example.com/anuncio/1",
+            "title": "Departamento con balcón cerca de Parque Hundido",
+            "price": 18000,
+            "m2": 68,
+            "beds": 2,
+            "baths": 1,
+            "parking": 1,
+            "lat": 19.386,
+            "lng": -99.167,
+            "colonia": "Del Valle Centro",
+            "alcaldia": "Benito Juárez",
+            "photos": [],
+            "description": "Departamento con balcón cerca de Parque Hundido. 68 m², 2 recámaras, 1 baño. Colonia Del Valle Centro.",
+            "publishedAt": "2026-12-07",
+            "publisher": "inmobiliaria",
+            "maintenance": 1200,
+            "deposit": 18000
+          },
+          "evidence": [
+            {
+              "field": "price",
+              "value": "18000",
+              "quote": "Renta mensual $18,000"
+            },
+            {
+              "field": "maintenance",
+              "value": "1200"
+            },
+            {
+              "field": "deposit",
+              "value": "18000"
+            },
+            {
+              "field": "no_aval",
+              "value": "no_dice"
+            },
+            {
+              "field": "pet_small",
+              "value": "yes",
+              "quote": "Se aceptan mascotas pequeñas"
+            },
+            {
+              "field": "parking",
+              "value": "yes",
+              "quote": "Un cajón de estacionamiento techado"
+            },
+            {
+              "field": "terrace",
+              "value": "no",
+              "quote": "Sin terraza, balcón tipo francés"
+            }
+          ],
+          "check": {
+            "status": "ok",
+            "reasons": []
+          },
+          "commutes": [
+            {
+              "anchorId": "a1",
+              "mode": "car",
+              "direction": "to",
+              "departAt": "08:36",
+              "minutes": 24,
+              "freeFlowMinutes": 17,
+              "trafficLevel": "moderate"
+            },
+            {
+              "anchorId": "a1",
+              "mode": "car",
+              "direction": "from",
+              "departAt": "18:30",
+              "minutes": 28,
+              "freeFlowMinutes": 17,
+              "trafficLevel": "heavy"
+            },
+            {
+              "anchorId": "a2",
+              "mode": "transit",
+              "direction": "to",
+              "departAt": "08:04",
+              "minutes": 26
+            },
+            {
+              "anchorId": "a2",
+              "mode": "transit",
+              "direction": "from",
+              "departAt": "18:30",
+              "minutes": 29
+            }
+          ],
+          "pois": [
+            {
+              "category": "shop",
+              "name": "Mercado Del Valle Centro",
+              "lat": 19.3882,
+              "lng": -99.166,
+              "walkMin": 4
+            },
+            {
+              "category": "transit",
+              "name": "Estación de Metrobús Del Valle Centro",
+              "lat": 19.386,
+              "lng": -99.1633,
+              "walkMin": 5
+            },
+            {
+              "category": "park",
+              "name": "Parque Del Valle Centro",
+              "lat": 19.3817,
+              "lng": -99.1651,
+              "walkMin": 7
+            },
+            {
+              "category": "health",
+              "name": "Farmacia con consultorio Del Valle Centro",
+              "lat": 19.3818,
+              "lng": -99.1713,
+              "walkMin": 9
+            },
+            {
+              "category": "food",
+              "name": "Café de barrio Del Valle Centro",
+              "lat": 19.387,
+              "lng": -99.1697,
+              "walkMin": 4
+            },
+            {
+              "category": "pet",
+              "name": "Veterinaria Del Valle Centro",
+              "lat": 19.3794,
+              "lng": -99.1592,
+              "walkMin": 14
+            }
+          ],
+          "zone": "gold",
+          "zoneShifted": false,
+          "match": 71,
+          "matchParts": {
+            "commute": 1,
+            "price": 0.2619,
+            "nearby": 0.8333,
+            "nice": 0.5
+          },
+          "pending": [],
+          "median": {
+            "amount": 17500,
+            "scope": "colonia"
+          },
+          "entryCost": {
+            "amount": 36000,
+            "estimated": false
+          },
+          "why": "Queda a 26 min de Casa de Dani, tu trayecto más largo. Cumple con mascota chica y estacionamiento.",
+          "message": "Hola, vi su anuncio del departamento en Del Valle Centro de $18,000 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+          "questions": [
+            "¿Piden aval o aceptan póliza jurídica?"
+          ]
+        }
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 56,
+      "at": 33300,
+      "agent": "curator",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 3
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 57,
+      "at": 34600,
+      "agent": "curator",
+      "type": "card_ready",
+      "payload": {
+        "card": {
+          "id": "c3",
+          "listing": {
+            "id": "l3",
+            "source": "portal_3",
+            "sourceId": "demo-3",
+            "url": "https://example.com/anuncio/3",
+            "title": "Departamento iluminado a dos cuadras de Insurgentes",
+            "price": 17200,
+            "m2": 55,
+            "beds": 2,
+            "baths": 1,
+            "parking": 0,
+            "lat": 19.393,
+            "lng": -99.176,
+            "colonia": "Nápoles",
+            "alcaldia": "Benito Juárez",
+            "photos": [],
+            "description": "Departamento iluminado a dos cuadras de Insurgentes. 55 m², 2 recámaras, 1 baño. Colonia Nápoles.",
+            "publishedAt": "2026-12-01",
+            "publisher": "inmobiliaria"
+          },
+          "evidence": [
+            {
+              "field": "price",
+              "value": "17200",
+              "quote": "Renta mensual $17,200"
+            },
+            {
+              "field": "maintenance",
+              "value": "no_dice"
+            },
+            {
+              "field": "deposit",
+              "value": "no_dice"
+            },
+            {
+              "field": "no_aval",
+              "value": "no_dice"
+            },
+            {
+              "field": "pet_small",
+              "value": "no_dice"
+            },
+            {
+              "field": "parking",
+              "value": "no",
+              "quote": "No cuenta con estacionamiento"
+            },
+            {
+              "field": "terrace",
+              "value": "no_dice"
+            }
+          ],
+          "check": {
+            "status": "ok",
+            "reasons": []
+          },
+          "commutes": [
+            {
+              "anchorId": "a1",
+              "mode": "car",
+              "direction": "to",
+              "departAt": "08:33",
+              "minutes": 27,
+              "freeFlowMinutes": 14,
+              "trafficLevel": "heavy"
+            },
+            {
+              "anchorId": "a1",
+              "mode": "car",
+              "direction": "from",
+              "departAt": "18:30",
+              "minutes": 31,
+              "freeFlowMinutes": 14,
+              "trafficLevel": "very_heavy"
+            },
+            {
+              "anchorId": "a2",
+              "mode": "transit",
+              "direction": "to",
+              "departAt": "08:00",
+              "minutes": 30
+            },
+            {
+              "anchorId": "a2",
+              "mode": "transit",
+              "direction": "from",
+              "departAt": "18:30",
+              "minutes": 33
+            }
+          ],
+          "pois": [
+            {
+              "category": "shop",
+              "name": "Mercado Nápoles",
+              "lat": 19.3941,
+              "lng": -99.173,
+              "walkMin": 5
+            },
+            {
+              "category": "transit",
+              "name": "Estación de Metrobús Nápoles",
+              "lat": 19.39,
+              "lng": -99.1729,
+              "walkMin": 6
+            },
+            {
+              "category": "food",
+              "name": "Café de barrio Nápoles",
+              "lat": 19.388,
+              "lng": -99.1782,
+              "walkMin": 8
+            },
+            {
+              "category": "health",
+              "name": "Farmacia con consultorio Nápoles",
+              "lat": 19.393,
+              "lng": -99.1784,
+              "walkMin": 4
+            },
+            {
+              "category": "park",
+              "name": "Parque Nápoles",
+              "lat": 19.3831,
+              "lng": -99.1756,
+              "walkMin": 14
+            },
+            {
+              "category": "pet",
+              "name": "Veterinaria Nápoles",
+              "lat": 19.3885,
+              "lng": -99.1863,
+              "walkMin": 15
+            }
+          ],
+          "zone": "gold",
+          "zoneShifted": false,
+          "match": 71,
+          "matchParts": {
+            "commute": 1,
+            "price": 0.702,
+            "nearby": 0.6667,
+            "nice": 0
+          },
+          "pending": [
+            "pet_small"
+          ],
+          "median": {
+            "amount": 17000,
+            "scope": "alcaldia"
+          },
+          "entryCost": {
+            "amount": 34400,
+            "estimated": true
+          },
+          "why": "Queda a 30 min de Casa de Dani, tu trayecto más largo. Falta confirmar mascota chica.",
+          "message": "Hola, vi su anuncio del departamento en Nápoles de $17,200 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Aceptan una mascota chica? ¿Tiene terraza o algún espacio exterior? ¿Cuánto es el mantenimiento y qué incluye? ¿De cuánto es el depósito? ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+          "questions": [
+            "¿Aceptan una mascota chica?",
+            "¿Tiene terraza o algún espacio exterior?",
+            "¿Cuánto es el mantenimiento y qué incluye?",
+            "¿De cuánto es el depósito?",
+            "¿Piden aval o aceptan póliza jurídica?"
+          ]
+        }
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 58,
+      "at": 34700,
+      "agent": "curator",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 4
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 59,
+      "at": 36000,
+      "agent": "curator",
+      "type": "card_ready",
+      "payload": {
+        "card": {
+          "id": "c4",
+          "listing": {
+            "id": "l4",
+            "source": "portal_4",
+            "sourceId": "demo-4",
+            "url": "https://example.com/anuncio/4",
+            "title": "Depa de dos baños en calle tranquila",
+            "price": 15800,
+            "m2": 58,
+            "beds": 2,
+            "baths": 2,
+            "parking": 1,
+            "lat": 19.372,
+            "lng": -99.168,
+            "colonia": "Del Valle Sur",
+            "alcaldia": "Benito Juárez",
+            "photos": [],
+            "description": "Depa de dos baños en calle tranquila. 58 m², 2 recámaras, 2 baños. Colonia Del Valle Sur.",
+            "publishedAt": "2026-12-08",
+            "publisher": "particular",
+            "maintenance": 1000,
+            "deposit": 15800
+          },
+          "evidence": [
+            {
+              "field": "price",
+              "value": "15800",
+              "quote": "Renta mensual $15,800"
+            },
+            {
+              "field": "maintenance",
+              "value": "1000"
+            },
+            {
+              "field": "deposit",
+              "value": "15800"
+            },
+            {
+              "field": "no_aval",
+              "value": "no_dice"
+            },
+            {
+              "field": "pet_small",
+              "value": "yes",
+              "quote": "Mascotas pequeñas bienvenidas"
+            },
+            {
+              "field": "parking",
+              "value": "yes",
+              "quote": "Estacionamiento para un auto"
+            },
+            {
+              "field": "terrace",
+              "value": "no"
+            }
+          ],
+          "check": {
+            "status": "ok",
+            "reasons": []
+          },
+          "commutes": [
+            {
+              "anchorId": "a1",
+              "mode": "car",
+              "direction": "to",
+              "departAt": "08:30",
+              "minutes": 30,
+              "freeFlowMinutes": 18,
+              "trafficLevel": "heavy"
+            },
+            {
+              "anchorId": "a1",
+              "mode": "car",
+              "direction": "from",
+              "departAt": "18:30",
+              "minutes": 34,
+              "freeFlowMinutes": 18,
+              "trafficLevel": "heavy"
+            },
+            {
+              "anchorId": "a2",
+              "mode": "transit",
+              "direction": "to",
+              "departAt": "08:11",
+              "minutes": 19
+            },
+            {
+              "anchorId": "a2",
+              "mode": "transit",
+              "direction": "from",
+              "departAt": "18:30",
+              "minutes": 22
+            }
+          ],
+          "pois": [
+            {
+              "category": "shop",
+              "name": "Mercado Del Valle Sur",
+              "lat": 19.3719,
+              "lng": -99.1644,
+              "walkMin": 5
+            },
+            {
+              "category": "park",
+              "name": "Parque Del Valle Sur",
+              "lat": 19.3677,
+              "lng": -99.1663,
+              "walkMin": 7
+            },
+            {
+              "category": "food",
+              "name": "Café de barrio Del Valle Sur",
+              "lat": 19.368,
+              "lng": -99.1724,
+              "walkMin": 9
+            },
+            {
+              "category": "pet",
+              "name": "Veterinaria Del Valle Sur",
+              "lat": 19.373,
+              "lng": -99.1705,
+              "walkMin": 4
+            },
+            {
+              "category": "transit",
+              "name": "Estación de Metrobús Del Valle Sur",
+              "lat": 19.3627,
+              "lng": -99.1718,
+              "walkMin": 14
+            },
+            {
+              "category": "health",
+              "name": "Farmacia con consultorio Del Valle Sur",
+              "lat": 19.3716,
+              "lng": -99.1793,
+              "walkMin": 15
+            }
+          ],
+          "zone": "gold",
+          "zoneShifted": false,
+          "match": 80,
+          "matchParts": {
+            "commute": 1,
+            "price": 0.75,
+            "nearby": 0.6667,
+            "nice": 0.5
+          },
+          "pending": [],
+          "median": {
+            "amount": 16800,
+            "scope": "colonia"
+          },
+          "entryCost": {
+            "amount": 31600,
+            "estimated": false
+          },
+          "why": "Queda a 30 min de Trabajo, tu trayecto más largo. Cumple con mascota chica y estacionamiento.",
+          "message": "Hola, vi su anuncio del departamento en Del Valle Sur de $15,800 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+          "questions": [
+            "¿Piden aval o aceptan póliza jurídica?"
+          ]
+        }
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 60,
+      "at": 36100,
+      "agent": "curator",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 5
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 61,
+      "at": 37400,
+      "agent": "curator",
+      "type": "card_ready",
+      "payload": {
+        "card": {
+          "id": "c2",
+          "listing": {
+            "id": "l2",
+            "source": "portal_2",
+            "sourceId": "demo-2",
+            "url": "https://example.com/anuncio/2",
+            "title": "Depa remodelado con roof garden privado",
+            "price": 16500,
+            "m2": 62,
+            "beds": 2,
+            "baths": 1,
+            "parking": 1,
+            "lat": 19.394,
+            "lng": -99.155,
+            "colonia": "Narvarte Poniente",
+            "alcaldia": "Benito Juárez",
+            "photos": [],
+            "description": "Depa remodelado con roof garden privado. 62 m², 2 recámaras, 1 baño. Colonia Narvarte Poniente.",
+            "publishedAt": "2026-12-04",
+            "publisher": "particular",
+            "maintenance": 800,
+            "deposit": 16500
+          },
+          "evidence": [
+            {
+              "field": "price",
+              "value": "16500",
+              "quote": "Renta mensual $16,500"
+            },
+            {
+              "field": "maintenance",
+              "value": "800"
+            },
+            {
+              "field": "deposit",
+              "value": "16500"
+            },
+            {
+              "field": "no_aval",
+              "value": "no_dice"
+            },
+            {
+              "field": "pet_small",
+              "value": "yes",
+              "quote": "Pet friendly"
+            },
+            {
+              "field": "parking",
+              "value": "yes",
+              "quote": "Incluye un lugar de estacionamiento"
+            },
+            {
+              "field": "terrace",
+              "value": "yes",
+              "quote": "Roof garden privado de 12 m²"
+            }
+          ],
+          "check": {
+            "status": "ok",
+            "reasons": []
+          },
+          "commutes": [
+            {
+              "anchorId": "a1",
+              "mode": "car",
+              "direction": "to",
+              "departAt": "08:39",
+              "minutes": 21,
+              "freeFlowMinutes": 15,
+              "trafficLevel": "moderate"
+            },
+            {
+              "anchorId": "a1",
+              "mode": "car",
+              "direction": "from",
+              "departAt": "18:30",
+              "minutes": 25,
+              "freeFlowMinutes": 15,
+              "trafficLevel": "heavy"
+            },
+            {
+              "anchorId": "a2",
+              "mode": "transit",
+              "direction": "to",
+              "departAt": "08:01",
+              "minutes": 29
+            },
+            {
+              "anchorId": "a2",
+              "mode": "transit",
+              "direction": "from",
+              "departAt": "18:30",
+              "minutes": 32
+            }
+          ],
+          "pois": [
+            {
+              "category": "shop",
+              "name": "Mercado Narvarte Poniente",
+              "lat": 19.3959,
+              "lng": -99.1529,
+              "walkMin": 4
+            },
+            {
+              "category": "transit",
+              "name": "Estación de Metrobús Narvarte Poniente",
+              "lat": 19.3925,
+              "lng": -99.1512,
+              "walkMin": 6
+            },
+            {
+              "category": "park",
+              "name": "Parque Narvarte Poniente",
+              "lat": 19.389,
+              "lng": -99.155,
+              "walkMin": 7
+            },
+            {
+              "category": "health",
+              "name": "Farmacia con consultorio Narvarte Poniente",
+              "lat": 19.3916,
+              "lng": -99.1611,
+              "walkMin": 9
+            },
+            {
+              "category": "pet",
+              "name": "Veterinaria Narvarte Poniente",
+              "lat": 19.3961,
+              "lng": -99.1573,
+              "walkMin": 5
+            },
+            {
+              "category": "food",
+              "name": "Café de barrio Narvarte Poniente",
+              "lat": 19.398,
+              "lng": -99.1534,
+              "walkMin": 6
+            }
+          ],
+          "zone": "gold",
+          "zoneShifted": false,
+          "match": 90,
+          "matchParts": {
+            "commute": 1,
+            "price": 0.5984,
+            "nearby": 1,
+            "nice": 1
+          },
+          "pending": [],
+          "median": {
+            "amount": 16000,
+            "scope": "colonia"
+          },
+          "entryCost": {
+            "amount": 33000,
+            "estimated": false
+          },
+          "why": "Queda a 29 min de Casa de Dani, tu trayecto más largo. Cumple con mascota chica y estacionamiento y terraza o jardín.",
+          "message": "Hola, vi su anuncio del departamento en Narvarte Poniente de $16,500 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+          "questions": [
+            "¿Piden aval o aceptan póliza jurídica?"
+          ]
+        }
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 62,
+      "at": 37500,
+      "agent": "curator",
+      "type": "agent_status",
+      "payload": {
+        "status": "working",
+        "count": 6
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 63,
+      "at": 38600,
+      "agent": "curator",
+      "type": "agent_status",
+      "payload": {
+        "status": "done",
+        "count": 6,
+        "note": "6 cartas listas: 4 en zona dorada y 2 en zona azul."
+      }
+    },
+    {
+      "missionId": "demo",
+      "seq": 64,
+      "at": 39200,
+      "agent": "curator",
+      "type": "mission_done",
+      "payload": {
+        "cards": 6,
+        "discarded": 4
+      }
+    }
+  ],
+  "result": {
+    "missionId": "demo",
+    "status": "done",
+    "cards": [
+      {
+        "id": "c1",
+        "listing": {
+          "id": "l1",
+          "source": "portal_1",
+          "sourceId": "demo-1",
+          "url": "https://example.com/anuncio/1",
+          "title": "Departamento con balcón cerca de Parque Hundido",
+          "price": 18000,
+          "m2": 68,
+          "beds": 2,
+          "baths": 1,
+          "parking": 1,
+          "lat": 19.386,
+          "lng": -99.167,
+          "colonia": "Del Valle Centro",
+          "alcaldia": "Benito Juárez",
+          "photos": [],
+          "description": "Departamento con balcón cerca de Parque Hundido. 68 m², 2 recámaras, 1 baño. Colonia Del Valle Centro.",
+          "publishedAt": "2026-12-07",
+          "publisher": "inmobiliaria",
+          "maintenance": 1200,
+          "deposit": 18000
+        },
+        "evidence": [
+          {
+            "field": "price",
+            "value": "18000",
+            "quote": "Renta mensual $18,000"
+          },
+          {
+            "field": "maintenance",
+            "value": "1200"
+          },
+          {
+            "field": "deposit",
+            "value": "18000"
+          },
+          {
+            "field": "no_aval",
+            "value": "no_dice"
+          },
+          {
+            "field": "pet_small",
+            "value": "yes",
+            "quote": "Se aceptan mascotas pequeñas"
+          },
+          {
+            "field": "parking",
+            "value": "yes",
+            "quote": "Un cajón de estacionamiento techado"
+          },
+          {
+            "field": "terrace",
+            "value": "no",
+            "quote": "Sin terraza, balcón tipo francés"
+          }
+        ],
+        "check": {
+          "status": "ok",
+          "reasons": []
+        },
+        "commutes": [
+          {
+            "anchorId": "a1",
+            "mode": "car",
+            "direction": "to",
+            "departAt": "08:36",
+            "minutes": 24,
+            "freeFlowMinutes": 17,
+            "trafficLevel": "moderate"
+          },
+          {
+            "anchorId": "a1",
+            "mode": "car",
+            "direction": "from",
+            "departAt": "18:30",
+            "minutes": 28,
+            "freeFlowMinutes": 17,
+            "trafficLevel": "heavy"
+          },
+          {
+            "anchorId": "a2",
+            "mode": "transit",
+            "direction": "to",
+            "departAt": "08:04",
+            "minutes": 26
+          },
+          {
+            "anchorId": "a2",
+            "mode": "transit",
+            "direction": "from",
+            "departAt": "18:30",
+            "minutes": 29
+          }
+        ],
+        "pois": [
+          {
+            "category": "shop",
+            "name": "Mercado Del Valle Centro",
+            "lat": 19.3882,
+            "lng": -99.166,
+            "walkMin": 4
+          },
+          {
+            "category": "transit",
+            "name": "Estación de Metrobús Del Valle Centro",
+            "lat": 19.386,
+            "lng": -99.1633,
+            "walkMin": 5
+          },
+          {
+            "category": "park",
+            "name": "Parque Del Valle Centro",
+            "lat": 19.3817,
+            "lng": -99.1651,
+            "walkMin": 7
+          },
+          {
+            "category": "health",
+            "name": "Farmacia con consultorio Del Valle Centro",
+            "lat": 19.3818,
+            "lng": -99.1713,
+            "walkMin": 9
+          },
+          {
+            "category": "food",
+            "name": "Café de barrio Del Valle Centro",
+            "lat": 19.387,
+            "lng": -99.1697,
+            "walkMin": 4
+          },
+          {
+            "category": "pet",
+            "name": "Veterinaria Del Valle Centro",
+            "lat": 19.3794,
+            "lng": -99.1592,
+            "walkMin": 14
+          }
+        ],
+        "zone": "gold",
+        "zoneShifted": false,
+        "match": 71,
+        "matchParts": {
+          "commute": 1,
+          "price": 0.2619,
+          "nearby": 0.8333,
+          "nice": 0.5
+        },
+        "pending": [],
+        "median": {
+          "amount": 17500,
+          "scope": "colonia"
+        },
+        "entryCost": {
+          "amount": 36000,
+          "estimated": false
+        },
+        "why": "Queda a 26 min de Casa de Dani, tu trayecto más largo. Cumple con mascota chica y estacionamiento.",
+        "message": "Hola, vi su anuncio del departamento en Del Valle Centro de $18,000 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+        "questions": [
+          "¿Piden aval o aceptan póliza jurídica?"
+        ]
+      },
+      {
+        "id": "c2",
+        "listing": {
+          "id": "l2",
+          "source": "portal_2",
+          "sourceId": "demo-2",
+          "url": "https://example.com/anuncio/2",
+          "title": "Depa remodelado con roof garden privado",
+          "price": 16500,
+          "m2": 62,
+          "beds": 2,
+          "baths": 1,
+          "parking": 1,
+          "lat": 19.394,
+          "lng": -99.155,
+          "colonia": "Narvarte Poniente",
+          "alcaldia": "Benito Juárez",
+          "photos": [],
+          "description": "Depa remodelado con roof garden privado. 62 m², 2 recámaras, 1 baño. Colonia Narvarte Poniente.",
+          "publishedAt": "2026-12-04",
+          "publisher": "particular",
+          "maintenance": 800,
+          "deposit": 16500
+        },
+        "evidence": [
+          {
+            "field": "price",
+            "value": "16500",
+            "quote": "Renta mensual $16,500"
+          },
+          {
+            "field": "maintenance",
+            "value": "800"
+          },
+          {
+            "field": "deposit",
+            "value": "16500"
+          },
+          {
+            "field": "no_aval",
+            "value": "no_dice"
+          },
+          {
+            "field": "pet_small",
+            "value": "yes",
+            "quote": "Pet friendly"
+          },
+          {
+            "field": "parking",
+            "value": "yes",
+            "quote": "Incluye un lugar de estacionamiento"
+          },
+          {
+            "field": "terrace",
+            "value": "yes",
+            "quote": "Roof garden privado de 12 m²"
+          }
+        ],
+        "check": {
+          "status": "ok",
+          "reasons": []
+        },
+        "commutes": [
+          {
+            "anchorId": "a1",
+            "mode": "car",
+            "direction": "to",
+            "departAt": "08:39",
+            "minutes": 21,
+            "freeFlowMinutes": 15,
+            "trafficLevel": "moderate"
+          },
+          {
+            "anchorId": "a1",
+            "mode": "car",
+            "direction": "from",
+            "departAt": "18:30",
+            "minutes": 25,
+            "freeFlowMinutes": 15,
+            "trafficLevel": "heavy"
+          },
+          {
+            "anchorId": "a2",
+            "mode": "transit",
+            "direction": "to",
+            "departAt": "08:01",
+            "minutes": 29
+          },
+          {
+            "anchorId": "a2",
+            "mode": "transit",
+            "direction": "from",
+            "departAt": "18:30",
+            "minutes": 32
+          }
+        ],
+        "pois": [
+          {
+            "category": "shop",
+            "name": "Mercado Narvarte Poniente",
+            "lat": 19.3959,
+            "lng": -99.1529,
+            "walkMin": 4
+          },
+          {
+            "category": "transit",
+            "name": "Estación de Metrobús Narvarte Poniente",
+            "lat": 19.3925,
+            "lng": -99.1512,
+            "walkMin": 6
+          },
+          {
+            "category": "park",
+            "name": "Parque Narvarte Poniente",
+            "lat": 19.389,
+            "lng": -99.155,
+            "walkMin": 7
+          },
+          {
+            "category": "health",
+            "name": "Farmacia con consultorio Narvarte Poniente",
+            "lat": 19.3916,
+            "lng": -99.1611,
+            "walkMin": 9
+          },
+          {
+            "category": "pet",
+            "name": "Veterinaria Narvarte Poniente",
+            "lat": 19.3961,
+            "lng": -99.1573,
+            "walkMin": 5
+          },
+          {
+            "category": "food",
+            "name": "Café de barrio Narvarte Poniente",
+            "lat": 19.398,
+            "lng": -99.1534,
+            "walkMin": 6
+          }
+        ],
+        "zone": "gold",
+        "zoneShifted": false,
+        "match": 90,
+        "matchParts": {
+          "commute": 1,
+          "price": 0.5984,
+          "nearby": 1,
+          "nice": 1
+        },
+        "pending": [],
+        "median": {
+          "amount": 16000,
+          "scope": "colonia"
+        },
+        "entryCost": {
+          "amount": 33000,
+          "estimated": false
+        },
+        "why": "Queda a 29 min de Casa de Dani, tu trayecto más largo. Cumple con mascota chica y estacionamiento y terraza o jardín.",
+        "message": "Hola, vi su anuncio del departamento en Narvarte Poniente de $16,500 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+        "questions": [
+          "¿Piden aval o aceptan póliza jurídica?"
+        ]
+      },
+      {
+        "id": "c3",
+        "listing": {
+          "id": "l3",
+          "source": "portal_3",
+          "sourceId": "demo-3",
+          "url": "https://example.com/anuncio/3",
+          "title": "Departamento iluminado a dos cuadras de Insurgentes",
+          "price": 17200,
+          "m2": 55,
+          "beds": 2,
+          "baths": 1,
+          "parking": 0,
+          "lat": 19.393,
+          "lng": -99.176,
+          "colonia": "Nápoles",
+          "alcaldia": "Benito Juárez",
+          "photos": [],
+          "description": "Departamento iluminado a dos cuadras de Insurgentes. 55 m², 2 recámaras, 1 baño. Colonia Nápoles.",
+          "publishedAt": "2026-12-01",
+          "publisher": "inmobiliaria"
+        },
+        "evidence": [
+          {
+            "field": "price",
+            "value": "17200",
+            "quote": "Renta mensual $17,200"
+          },
+          {
+            "field": "maintenance",
+            "value": "no_dice"
+          },
+          {
+            "field": "deposit",
+            "value": "no_dice"
+          },
+          {
+            "field": "no_aval",
+            "value": "no_dice"
+          },
+          {
+            "field": "pet_small",
+            "value": "no_dice"
+          },
+          {
+            "field": "parking",
+            "value": "no",
+            "quote": "No cuenta con estacionamiento"
+          },
+          {
+            "field": "terrace",
+            "value": "no_dice"
+          }
+        ],
+        "check": {
+          "status": "ok",
+          "reasons": []
+        },
+        "commutes": [
+          {
+            "anchorId": "a1",
+            "mode": "car",
+            "direction": "to",
+            "departAt": "08:33",
+            "minutes": 27,
+            "freeFlowMinutes": 14,
+            "trafficLevel": "heavy"
+          },
+          {
+            "anchorId": "a1",
+            "mode": "car",
+            "direction": "from",
+            "departAt": "18:30",
+            "minutes": 31,
+            "freeFlowMinutes": 14,
+            "trafficLevel": "very_heavy"
+          },
+          {
+            "anchorId": "a2",
+            "mode": "transit",
+            "direction": "to",
+            "departAt": "08:00",
+            "minutes": 30
+          },
+          {
+            "anchorId": "a2",
+            "mode": "transit",
+            "direction": "from",
+            "departAt": "18:30",
+            "minutes": 33
+          }
+        ],
+        "pois": [
+          {
+            "category": "shop",
+            "name": "Mercado Nápoles",
+            "lat": 19.3941,
+            "lng": -99.173,
+            "walkMin": 5
+          },
+          {
+            "category": "transit",
+            "name": "Estación de Metrobús Nápoles",
+            "lat": 19.39,
+            "lng": -99.1729,
+            "walkMin": 6
+          },
+          {
+            "category": "food",
+            "name": "Café de barrio Nápoles",
+            "lat": 19.388,
+            "lng": -99.1782,
+            "walkMin": 8
+          },
+          {
+            "category": "health",
+            "name": "Farmacia con consultorio Nápoles",
+            "lat": 19.393,
+            "lng": -99.1784,
+            "walkMin": 4
+          },
+          {
+            "category": "park",
+            "name": "Parque Nápoles",
+            "lat": 19.3831,
+            "lng": -99.1756,
+            "walkMin": 14
+          },
+          {
+            "category": "pet",
+            "name": "Veterinaria Nápoles",
+            "lat": 19.3885,
+            "lng": -99.1863,
+            "walkMin": 15
+          }
+        ],
+        "zone": "gold",
+        "zoneShifted": false,
+        "match": 71,
+        "matchParts": {
+          "commute": 1,
+          "price": 0.702,
+          "nearby": 0.6667,
+          "nice": 0
+        },
+        "pending": [
+          "pet_small"
+        ],
+        "median": {
+          "amount": 17000,
+          "scope": "alcaldia"
+        },
+        "entryCost": {
+          "amount": 34400,
+          "estimated": true
+        },
+        "why": "Queda a 30 min de Casa de Dani, tu trayecto más largo. Falta confirmar mascota chica.",
+        "message": "Hola, vi su anuncio del departamento en Nápoles de $17,200 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Aceptan una mascota chica? ¿Tiene terraza o algún espacio exterior? ¿Cuánto es el mantenimiento y qué incluye? ¿De cuánto es el depósito? ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+        "questions": [
+          "¿Aceptan una mascota chica?",
+          "¿Tiene terraza o algún espacio exterior?",
+          "¿Cuánto es el mantenimiento y qué incluye?",
+          "¿De cuánto es el depósito?",
+          "¿Piden aval o aceptan póliza jurídica?"
+        ]
+      },
+      {
+        "id": "c4",
+        "listing": {
+          "id": "l4",
+          "source": "portal_4",
+          "sourceId": "demo-4",
+          "url": "https://example.com/anuncio/4",
+          "title": "Depa de dos baños en calle tranquila",
+          "price": 15800,
+          "m2": 58,
+          "beds": 2,
+          "baths": 2,
+          "parking": 1,
+          "lat": 19.372,
+          "lng": -99.168,
+          "colonia": "Del Valle Sur",
+          "alcaldia": "Benito Juárez",
+          "photos": [],
+          "description": "Depa de dos baños en calle tranquila. 58 m², 2 recámaras, 2 baños. Colonia Del Valle Sur.",
+          "publishedAt": "2026-12-08",
+          "publisher": "particular",
+          "maintenance": 1000,
+          "deposit": 15800
+        },
+        "evidence": [
+          {
+            "field": "price",
+            "value": "15800",
+            "quote": "Renta mensual $15,800"
+          },
+          {
+            "field": "maintenance",
+            "value": "1000"
+          },
+          {
+            "field": "deposit",
+            "value": "15800"
+          },
+          {
+            "field": "no_aval",
+            "value": "no_dice"
+          },
+          {
+            "field": "pet_small",
+            "value": "yes",
+            "quote": "Mascotas pequeñas bienvenidas"
+          },
+          {
+            "field": "parking",
+            "value": "yes",
+            "quote": "Estacionamiento para un auto"
+          },
+          {
+            "field": "terrace",
+            "value": "no"
+          }
+        ],
+        "check": {
+          "status": "ok",
+          "reasons": []
+        },
+        "commutes": [
+          {
+            "anchorId": "a1",
+            "mode": "car",
+            "direction": "to",
+            "departAt": "08:30",
+            "minutes": 30,
+            "freeFlowMinutes": 18,
+            "trafficLevel": "heavy"
+          },
+          {
+            "anchorId": "a1",
+            "mode": "car",
+            "direction": "from",
+            "departAt": "18:30",
+            "minutes": 34,
+            "freeFlowMinutes": 18,
+            "trafficLevel": "heavy"
+          },
+          {
+            "anchorId": "a2",
+            "mode": "transit",
+            "direction": "to",
+            "departAt": "08:11",
+            "minutes": 19
+          },
+          {
+            "anchorId": "a2",
+            "mode": "transit",
+            "direction": "from",
+            "departAt": "18:30",
+            "minutes": 22
+          }
+        ],
+        "pois": [
+          {
+            "category": "shop",
+            "name": "Mercado Del Valle Sur",
+            "lat": 19.3719,
+            "lng": -99.1644,
+            "walkMin": 5
+          },
+          {
+            "category": "park",
+            "name": "Parque Del Valle Sur",
+            "lat": 19.3677,
+            "lng": -99.1663,
+            "walkMin": 7
+          },
+          {
+            "category": "food",
+            "name": "Café de barrio Del Valle Sur",
+            "lat": 19.368,
+            "lng": -99.1724,
+            "walkMin": 9
+          },
+          {
+            "category": "pet",
+            "name": "Veterinaria Del Valle Sur",
+            "lat": 19.373,
+            "lng": -99.1705,
+            "walkMin": 4
+          },
+          {
+            "category": "transit",
+            "name": "Estación de Metrobús Del Valle Sur",
+            "lat": 19.3627,
+            "lng": -99.1718,
+            "walkMin": 14
+          },
+          {
+            "category": "health",
+            "name": "Farmacia con consultorio Del Valle Sur",
+            "lat": 19.3716,
+            "lng": -99.1793,
+            "walkMin": 15
+          }
+        ],
+        "zone": "gold",
+        "zoneShifted": false,
+        "match": 80,
+        "matchParts": {
+          "commute": 1,
+          "price": 0.75,
+          "nearby": 0.6667,
+          "nice": 0.5
+        },
+        "pending": [],
+        "median": {
+          "amount": 16800,
+          "scope": "colonia"
+        },
+        "entryCost": {
+          "amount": 31600,
+          "estimated": false
+        },
+        "why": "Queda a 30 min de Trabajo, tu trayecto más largo. Cumple con mascota chica y estacionamiento.",
+        "message": "Hola, vi su anuncio del departamento en Del Valle Sur de $15,800 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+        "questions": [
+          "¿Piden aval o aceptan póliza jurídica?"
+        ]
+      },
+      {
+        "id": "c5",
+        "listing": {
+          "id": "l5",
+          "source": "portal_1",
+          "sourceId": "demo-5",
+          "url": "https://example.com/anuncio/5",
+          "title": "Departamento amplio con terraza cerca del mercado",
+          "price": 14700,
+          "m2": 64,
+          "beds": 2,
+          "baths": 1,
+          "parking": 1,
+          "lat": 19.369,
+          "lng": -99.151,
+          "colonia": "Portales Sur",
+          "alcaldia": "Benito Juárez",
+          "photos": [],
+          "description": "Departamento amplio con terraza cerca del mercado. 64 m², 2 recámaras, 1 baño. Colonia Portales Sur.",
+          "publishedAt": "2026-12-02",
+          "publisher": "particular",
+          "maintenance": 500,
+          "deposit": 14700
+        },
+        "evidence": [
+          {
+            "field": "price",
+            "value": "14700",
+            "quote": "Renta mensual $14,700"
+          },
+          {
+            "field": "maintenance",
+            "value": "500"
+          },
+          {
+            "field": "deposit",
+            "value": "14700"
+          },
+          {
+            "field": "no_aval",
+            "value": "no_dice"
+          },
+          {
+            "field": "pet_small",
+            "value": "yes",
+            "quote": "Acepta mascotas"
+          },
+          {
+            "field": "parking",
+            "value": "yes",
+            "quote": "Un cajón de estacionamiento"
+          },
+          {
+            "field": "terrace",
+            "value": "yes",
+            "quote": "Terraza con lavadero"
+          }
+        ],
+        "check": {
+          "status": "ok",
+          "reasons": []
+        },
+        "commutes": [
+          {
+            "anchorId": "a1",
+            "mode": "car",
+            "direction": "to",
+            "departAt": "08:21",
+            "minutes": 39,
+            "freeFlowMinutes": 19,
+            "trafficLevel": "very_heavy"
+          },
+          {
+            "anchorId": "a1",
+            "mode": "car",
+            "direction": "from",
+            "departAt": "18:30",
+            "minutes": 43,
+            "freeFlowMinutes": 19,
+            "trafficLevel": "very_heavy"
+          },
+          {
+            "anchorId": "a2",
+            "mode": "transit",
+            "direction": "to",
+            "departAt": "08:06",
+            "minutes": 24
+          },
+          {
+            "anchorId": "a2",
+            "mode": "transit",
+            "direction": "from",
+            "departAt": "18:30",
+            "minutes": 27
+          }
+        ],
+        "pois": [
+          {
+            "category": "shop",
+            "name": "Mercado Portales Sur",
+            "lat": 19.3674,
+            "lng": -99.1474,
+            "walkMin": 6
+          },
+          {
+            "category": "transit",
+            "name": "Estación de Metrobús Portales Sur",
+            "lat": 19.364,
+            "lng": -99.1512,
+            "walkMin": 7
+          },
+          {
+            "category": "food",
+            "name": "Café de barrio Portales Sur",
+            "lat": 19.3668,
+            "lng": -99.1571,
+            "walkMin": 9
+          },
+          {
+            "category": "health",
+            "name": "Farmacia con consultorio Portales Sur",
+            "lat": 19.3711,
+            "lng": -99.1532,
+            "walkMin": 5
+          },
+          {
+            "category": "pet",
+            "name": "Veterinaria Portales Sur",
+            "lat": 19.3728,
+            "lng": -99.1493,
+            "walkMin": 6
+          },
+          {
+            "category": "park",
+            "name": "Parque Portales Sur",
+            "lat": 19.3619,
+            "lng": -99.1583,
+            "walkMin": 14
+          }
+        ],
+        "zone": "blue",
+        "zoneShifted": true,
+        "match": 64,
+        "matchParts": {
+          "commute": 0.4,
+          "price": 0.662,
+          "nearby": 0.8333,
+          "nice": 1
+        },
+        "pending": [],
+        "median": {
+          "amount": 14200,
+          "scope": "colonia"
+        },
+        "entryCost": {
+          "amount": 29400,
+          "estimated": false
+        },
+        "why": "Queda a 39 min de Trabajo, tu trayecto más largo. Cumple con mascota chica y estacionamiento y terraza o jardín.",
+        "message": "Hola, vi su anuncio del departamento en Portales Sur de $14,700 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+        "questions": [
+          "¿Piden aval o aceptan póliza jurídica?"
+        ]
+      },
+      {
+        "id": "c6",
+        "listing": {
+          "id": "l6",
+          "source": "portal_2",
+          "sourceId": "demo-6",
+          "url": "https://example.com/anuncio/6",
+          "title": "Depa en planta alta con mucha luz",
+          "price": 13900,
+          "m2": 52,
+          "beds": 2,
+          "baths": 1,
+          "parking": 0,
+          "lat": 19.398,
+          "lng": -99.143,
+          "colonia": "Álamos",
+          "alcaldia": "Benito Juárez",
+          "photos": [],
+          "description": "Depa en planta alta con mucha luz. 52 m², 2 recámaras, 1 baño. Colonia Álamos.",
+          "publishedAt": "2026-12-01",
+          "publisher": "inmobiliaria",
+          "deposit": 13900
+        },
+        "evidence": [
+          {
+            "field": "price",
+            "value": "13900",
+            "quote": "Renta mensual $13,900"
+          },
+          {
+            "field": "maintenance",
+            "value": "no_dice"
+          },
+          {
+            "field": "deposit",
+            "value": "13900"
+          },
+          {
+            "field": "no_aval",
+            "value": "no_dice"
+          },
+          {
+            "field": "pet_small",
+            "value": "yes",
+            "quote": "Se permite una mascota chica"
+          },
+          {
+            "field": "parking",
+            "value": "no"
+          },
+          {
+            "field": "terrace",
+            "value": "no"
+          }
+        ],
+        "check": {
+          "status": "ok",
+          "reasons": []
+        },
+        "commutes": [
+          {
+            "anchorId": "a1",
+            "mode": "car",
+            "direction": "to",
+            "departAt": "08:37",
+            "minutes": 23,
+            "freeFlowMinutes": 16,
+            "trafficLevel": "moderate"
+          },
+          {
+            "anchorId": "a1",
+            "mode": "car",
+            "direction": "from",
+            "departAt": "18:30",
+            "minutes": 27,
+            "freeFlowMinutes": 16,
+            "trafficLevel": "heavy"
+          },
+          {
+            "anchorId": "a2",
+            "mode": "transit",
+            "direction": "to",
+            "departAt": "07:49",
+            "minutes": 41
+          },
+          {
+            "anchorId": "a2",
+            "mode": "transit",
+            "direction": "from",
+            "departAt": "18:30",
+            "minutes": 44
+          }
+        ],
+        "pois": [
+          {
+            "category": "shop",
+            "name": "Mercado Álamos",
+            "lat": 19.3949,
+            "lng": -99.1401,
+            "walkMin": 6
+          },
+          {
+            "category": "transit",
+            "name": "Estación de Metrobús Álamos",
+            "lat": 19.3932,
+            "lng": -99.1454,
+            "walkMin": 8
+          },
+          {
+            "category": "park",
+            "name": "Parque Álamos",
+            "lat": 19.3981,
+            "lng": -99.1453,
+            "walkMin": 4
+          },
+          {
+            "category": "health",
+            "name": "Farmacia con consultorio Álamos",
+            "lat": 19.3941,
+            "lng": -99.1527,
+            "walkMin": 14
+          },
+          {
+            "category": "food",
+            "name": "Café de barrio Álamos",
+            "lat": 19.4054,
+            "lng": -99.1512,
+            "walkMin": 15
+          },
+          {
+            "category": "pet",
+            "name": "Veterinaria Álamos",
+            "lat": 19.4088,
+            "lng": -99.1386,
+            "walkMin": 17
+          }
+        ],
+        "zone": "blue",
+        "zoneShifted": false,
+        "match": 46,
+        "matchParts": {
+          "commute": 0.2667,
+          "price": 1,
+          "nearby": 0.5,
+          "nice": 0
+        },
+        "pending": [],
+        "median": null,
+        "entryCost": {
+          "amount": 27800,
+          "estimated": false
+        },
+        "why": "Queda a 41 min de Casa de Dani, tu trayecto más largo. Cumple con mascota chica.",
+        "message": "Hola, vi su anuncio del departamento en Álamos de $13,900 al mes y me interesa. Antes de agendar una visita quisiera confirmar: ¿Cuánto es el mantenimiento y qué incluye? ¿Piden aval o aceptan póliza jurídica? ¿Podría verlo este sábado? Gracias.",
+        "questions": [
+          "¿Cuánto es el mantenimiento y qué incluye?",
+          "¿Piden aval o aceptan póliza jurídica?"
+        ]
+      }
+    ],
+    "discarded": [
+      {
+        "listingId": "l7",
+        "title": "Depa de 2 recámaras en Del Valle a $7,500",
+        "status": "suspicious",
+        "reason": "Cuesta 57% menos que la mediana de la colonia y pide el depósito antes de la visita."
+      },
+      {
+        "listingId": "l8",
+        "title": "Departamento con balcón cerca de Parque Hundido",
+        "status": "duplicate",
+        "reason": "Es el mismo anuncio que ya salió en otro portal: misma colonia, precio y m²."
+      },
+      {
+        "listingId": "l9",
+        "title": "Loft nuevo en Santa Fe",
+        "status": "out_of_zone",
+        "reason": "Queda a 58 min de tu ancla Trabajo."
+      },
+      {
+        "listingId": "l10",
+        "title": "Depa en Narvarte Oriente, edificio sin mascotas",
+        "status": "must_not_met",
+        "reason": "El anuncio dice que no acepta mascotas y lo marcaste como indispensable."
+      }
+    ]
+  }
+}

@@ -1,7 +1,10 @@
 {
   "name": "leaseme",
   "private": true,
-  "workspaces": ["shared"],
+  "workspaces": [
+    "shared",
+    "fixtures"
+  ],
   "scripts": {
     "test": "npm test --workspaces --if-present"
   }
