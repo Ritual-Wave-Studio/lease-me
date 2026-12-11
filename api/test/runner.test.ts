@@ -244,6 +244,17 @@ describe("runMission", () => {
     expect(store.events("m1").at(-1)!.type).toBe("mission_error");
     expect(store.events("m1").filter((e) => e.type === "mission_error")).toHaveLength(1);
   });
+  it("un anuncio que sale al buscar en dos colonias da una sola carta", async () => {
+    const CERCA: Colonia = { name: "Cerca", alcaldia: "Benito Juárez", lat: 19.392, lng: -99.16 };
+    const same = sample();
+    const { run } = setup([], {
+      source: { label: "repetido", colonias: () => [NARVARTE, CERCA], search: async () => [same] },
+    });
+    const events = await run();
+    expect(ofType(events, "listing_found").map((e) => e.payload.listingId)).toEqual([same.listing.id]);
+    expect(ofType(events, "card_ready")).toHaveLength(1);
+  });
+
   it("pasa la ficha al buscador y respeta su tope de colonias, primero las de la zona dorada", async () => {
     const CERCA: Colonia = { name: "Cerca azul", alcaldia: "Benito Juárez", lat: 19.41, lng: -99.16 };
     const asked: { name: string; maxPrice: number }[] = [];

@@ -144,7 +144,11 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
 
     // Explorador: lee todo lo de cada colonia y se queda con lo que cumple lo básico.
     await status("explorer", "working", 0, `Buscando en ${plural(colonias.length, "colonia", "colonias")}. Fuente: ${source.label}.`);
-    const byColonia = await Promise.all(colonias.map((colonia) => source.search(colonia, criteria)));
+    // Un portal puede devolver el mismo anuncio al buscar en dos colonias vecinas: cuenta una vez.
+    const seen = new Set<string>();
+    const byColonia = (await Promise.all(colonias.map((colonia) => source.search(colonia, criteria)))).map((group) =>
+      group.filter((item) => !seen.has(item.listing.id) && seen.add(item.listing.id)),
+    );
     const read = byColonia.flat();
     const fits = (item: SourceListing) =>
       item.listing.beds >= criteria.beds &&
