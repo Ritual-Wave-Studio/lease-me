@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listingAgents, mcpConfig } from "../src/wiring";
+import { authConfig, listingAgents, mcpConfig } from "../src/wiring";
 
 describe("listingAgents", () => {
   it("sin datos de Jacobs usa el catálogo de muestra y el verificador local", () => {
@@ -43,5 +43,16 @@ describe("mcpConfig", () => {
     expect(c?.tokens).toEqual(["uno", "dos"]);
     expect(await c?.gasto.restante()).toBe(25);
     expect(await mcpConfig({ LEASEME_MCP_TOKENS: "x", LEASEME_TOPE_DIARIO_USD: "5" })?.gasto.restante()).toBe(5);
+  });
+});
+
+describe("authConfig", () => {
+  it("sin SUPABASE_URL y SUPABASE_KEY las misiones no piden sesión", () => {
+    expect(authConfig({})).toBeUndefined();
+    expect(authConfig({ SUPABASE_URL: "https://x" })).toBeUndefined();
+  });
+
+  it("con las dos, verifica la sesión con Supabase", () => {
+    expect(typeof authConfig({ SUPABASE_URL: "https://x", SUPABASE_KEY: "k" })).toBe("function");
   });
 });

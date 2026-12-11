@@ -206,6 +206,15 @@ export const es = {
   vs_median_above_alcaldia: "{pct}% arriba de la mediana de la alcaldía ({amount})",
   vs_median_same: "En la mediana de la zona ({amount})",
   hours_week: "{h} h a la semana",
+  login_title: "Entra para lanzar misiones",
+  login_hint: "La cuenta para los jueces viene en la descripción del proyecto.",
+  login_email: "Correo",
+  login_password: "Contraseña",
+  login_submit: "Entrar",
+  login_wait: "Entrando…",
+  logout: "Salir",
+  login_failed: "Correo o contraseña incorrectos",
+  login_unreachable: "No se pudo conectar para entrar. Intenta de nuevo.",
 } as const;
 
 export type TextKey = keyof typeof es;

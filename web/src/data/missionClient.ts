@@ -1,5 +1,5 @@
 import type { Anchor, Criteria, MissionEvent, MissionResult, Zones } from "@leaseme/shared";
-import { createApiClient } from "./apiClient";
+import { createApiClient, type TokenSource } from "./apiClient";
 import { createFixtureClient } from "./fixtureClient";
 
 export interface MissionStream {
@@ -22,7 +22,7 @@ export interface MissionClient {
 }
 
 /** Con VITE_API_URL usa la API; sin ella, la misión grabada de fixtures/. */
-export function createMissionClient(): MissionClient {
+export function createMissionClient(token?: TokenSource): MissionClient {
   const baseUrl = import.meta.env.VITE_API_URL as string | undefined;
-  return baseUrl ? createApiClient(baseUrl) : createFixtureClient();
+  return baseUrl ? createApiClient(baseUrl, token) : createFixtureClient();
 }
