@@ -1,7 +1,19 @@
 import type { ChipId, ChipState, Listing, MatchParts, Poi, PoiCategory } from "./types";
 
 const WEIGHTS = { commute: 40, price: 25, nearby: 20, nice: 15 } as const;
-const NEARBY_CATEGORIES: PoiCategory[] = ["shop", "transit", "park", "health", "pet", "food"];
+/** Lo importante cerca de un hogar. Todas cuentan igual para "vida cerca". */
+export const POI_CATEGORIES: PoiCategory[] = [
+  "shop",
+  "mall",
+  "transit",
+  "park",
+  "pharmacy",
+  "hospital",
+  "school",
+  "gym",
+  "pet",
+  "food",
+];
 const NEARBY_WALK_MIN = 10;
 const BUDGET_FULL_SCORE_RATIO = 0.85;
 const MEDIAN_BAND = 0.2;
@@ -30,10 +42,10 @@ export function priceScore(price: number, budget: number, median: number | null)
   return (vsBudget + vsMedian) / 2;
 }
 
-/** Categorías con al menos un lugar a 10 min a pie, entre 6. */
+/** Categorías con al menos un lugar a 10 min a pie, entre las 10 categorías. */
 export function nearbyScore(pois: Poi[]): number {
   const near = new Set(pois.filter((p) => p.walkMin <= NEARBY_WALK_MIN).map((p) => p.category));
-  return NEARBY_CATEGORIES.filter((c) => near.has(c)).length / NEARBY_CATEGORIES.length;
+  return POI_CATEGORIES.filter((c) => near.has(c)).length / POI_CATEGORIES.length;
 }
 
 const chipsIn = (chips: Record<ChipId, ChipState>, state: ChipState) =>

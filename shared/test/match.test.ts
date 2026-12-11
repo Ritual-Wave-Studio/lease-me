@@ -5,6 +5,7 @@ import {
   matchScore,
   mustCheck,
   nearbyScore,
+  POI_CATEGORIES,
   niceScore,
   priceScore,
   type ChipFacts,
@@ -77,11 +78,17 @@ describe("priceScore", () => {
 });
 
 describe("nearbyScore", () => {
-  it("cuenta categorías con un lugar a 10 min o menos, entre 6", () => {
-    expect(nearbyScore([poi("shop", 4), poi("park", 10), poi("food", 11)])).toBeCloseTo(2 / 6);
+  it("cuenta categorías con un lugar a 10 min o menos, entre las 10 categorías", () => {
+    expect(nearbyScore([poi("shop", 4), poi("park", 10), poi("food", 11)])).toBeCloseTo(2 / 10);
   });
   it("no cuenta dos veces la misma categoría", () => {
-    expect(nearbyScore([poi("shop", 4), poi("shop", 6)])).toBeCloseTo(1 / 6);
+    expect(nearbyScore([poi("shop", 4), poi("shop", 6)])).toBeCloseTo(1 / 10);
+  });
+  it("cuentan farmacias, hospitales, escuelas, gimnasios y centros comerciales", () => {
+    const all = POI_CATEGORIES.map((c) => poi(c, 5));
+    expect(POI_CATEGORIES).toEqual(["shop", "mall", "transit", "park", "pharmacy", "hospital", "school", "gym", "pet", "food"]);
+    expect(nearbyScore(all)).toBe(1);
+    expect(nearbyScore([poi("pharmacy", 5), poi("hospital", 5), poi("school", 5), poi("gym", 5), poi("mall", 5)])).toBeCloseTo(0.5);
   });
   it("vale 0 sin lugares", () => {
     expect(nearbyScore([])).toBe(0);

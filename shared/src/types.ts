@@ -12,7 +12,17 @@ export type ChipId =
 export type ChipState = "off" | "nice" | "must";
 export type TrafficLevel = "light" | "moderate" | "heavy" | "very_heavy";
 export type Zone = "gold" | "blue";
-export type PoiCategory = "shop" | "transit" | "park" | "health" | "pet" | "food";
+export type PoiCategory =
+  | "shop"
+  | "mall"
+  | "transit"
+  | "park"
+  | "pharmacy"
+  | "hospital"
+  | "school"
+  | "gym"
+  | "pet"
+  | "food";
 export type AgentId =
   | "orchestrator"
   | "explorer"
