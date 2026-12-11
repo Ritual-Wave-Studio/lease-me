@@ -680,7 +680,7 @@
       "payload": {
         "status": "done",
         "count": 7,
-        "note": "Ubiqué súper, transporte, parques, salud, veterinarias y cafés."
+        "note": "Ubiqué súper, plazas, transporte, parques, farmacias, clínicas, escuelas, gimnasios, veterinarias y cafés."
       }
     },
     {
@@ -831,8 +831,15 @@
               "walkMin": 4
             },
             {
-              "category": "health",
-              "name": "Farmacia con consultorio Álamos",
+              "category": "school",
+              "name": "Primaria Álamos",
+              "lat": 19.4011,
+              "lng": -99.1443,
+              "walkMin": 5
+            },
+            {
+              "category": "pharmacy",
+              "name": "Farmacia Álamos",
               "lat": 19.3941,
               "lng": -99.1527,
               "walkMin": 14
@@ -854,11 +861,11 @@
           ],
           "zone": "blue",
           "zoneShifted": false,
-          "match": 46,
+          "match": 44,
           "matchParts": {
             "commute": 0.2667,
             "price": 1,
-            "nearby": 0.5,
+            "nearby": 0.4,
             "nice": 0
           },
           "pending": [],
@@ -1014,18 +1021,32 @@
               "walkMin": 9
             },
             {
-              "category": "health",
-              "name": "Farmacia con consultorio Portales Sur",
+              "category": "pharmacy",
+              "name": "Farmacia Portales Sur",
               "lat": 19.3711,
               "lng": -99.1532,
               "walkMin": 5
             },
             {
-              "category": "pet",
-              "name": "Veterinaria Portales Sur",
+              "category": "hospital",
+              "name": "Clínica Portales Sur",
               "lat": 19.3728,
               "lng": -99.1493,
               "walkMin": 6
+            },
+            {
+              "category": "pet",
+              "name": "Veterinaria Portales Sur",
+              "lat": 19.369,
+              "lng": -99.1454,
+              "walkMin": 8
+            },
+            {
+              "category": "school",
+              "name": "Primaria Portales Sur",
+              "lat": 19.367,
+              "lng": -99.1501,
+              "walkMin": 4
             },
             {
               "category": "park",
@@ -1033,15 +1054,22 @@
               "lat": 19.3619,
               "lng": -99.1583,
               "walkMin": 14
+            },
+            {
+              "category": "gym",
+              "name": "Gimnasio Portales Sur",
+              "lat": 19.3728,
+              "lng": -99.1616,
+              "walkMin": 15
             }
           ],
           "zone": "blue",
           "zoneShifted": true,
-          "match": 64,
+          "match": 62,
           "matchParts": {
             "commute": 0.4,
             "price": 0.662,
-            "nearby": 0.8333,
+            "nearby": 0.7,
             "nice": 1
           },
           "pending": [],
@@ -1199,18 +1227,32 @@
               "walkMin": 7
             },
             {
-              "category": "health",
-              "name": "Farmacia con consultorio Del Valle Centro",
+              "category": "pharmacy",
+              "name": "Farmacia Del Valle Centro",
               "lat": 19.3818,
               "lng": -99.1713,
               "walkMin": 9
             },
             {
-              "category": "food",
-              "name": "Café de barrio Del Valle Centro",
+              "category": "school",
+              "name": "Primaria Del Valle Centro",
               "lat": 19.387,
               "lng": -99.1697,
               "walkMin": 4
+            },
+            {
+              "category": "gym",
+              "name": "Gimnasio Del Valle Centro",
+              "lat": 19.3899,
+              "lng": -99.1671,
+              "walkMin": 6
+            },
+            {
+              "category": "food",
+              "name": "Café de barrio Del Valle Centro",
+              "lat": 19.3881,
+              "lng": -99.1622,
+              "walkMin": 7
             },
             {
               "category": "pet",
@@ -1218,15 +1260,29 @@
               "lat": 19.3794,
               "lng": -99.1592,
               "walkMin": 14
+            },
+            {
+              "category": "hospital",
+              "name": "Clínica Del Valle Centro",
+              "lat": 19.3759,
+              "lng": -99.1707,
+              "walkMin": 15
+            },
+            {
+              "category": "mall",
+              "name": "Plaza comercial Del Valle Centro",
+              "lat": 19.3852,
+              "lng": -99.1792,
+              "walkMin": 17
             }
           ],
           "zone": "gold",
           "zoneShifted": false,
-          "match": 71,
+          "match": 68,
           "matchParts": {
             "commute": 1,
             "price": 0.2619,
-            "nearby": 0.8333,
+            "nearby": 0.7,
             "nice": 0.5
           },
           "pending": [],
@@ -1366,25 +1422,39 @@
               "walkMin": 5
             },
             {
-              "category": "transit",
-              "name": "Estación de Metrobús Nápoles",
+              "category": "mall",
+              "name": "Plaza comercial Nápoles",
               "lat": 19.39,
               "lng": -99.1729,
               "walkMin": 6
             },
             {
-              "category": "food",
-              "name": "Café de barrio Nápoles",
+              "category": "transit",
+              "name": "Estación de Metrobús Nápoles",
               "lat": 19.388,
               "lng": -99.1782,
               "walkMin": 8
             },
             {
-              "category": "health",
-              "name": "Farmacia con consultorio Nápoles",
+              "category": "food",
+              "name": "Café de barrio Nápoles",
               "lat": 19.393,
               "lng": -99.1784,
               "walkMin": 4
+            },
+            {
+              "category": "pharmacy",
+              "name": "Farmacia Nápoles",
+              "lat": 19.3962,
+              "lng": -99.1774,
+              "walkMin": 5
+            },
+            {
+              "category": "gym",
+              "name": "Gimnasio Nápoles",
+              "lat": 19.3963,
+              "lng": -99.1726,
+              "walkMin": 7
             },
             {
               "category": "park",
@@ -1399,15 +1469,22 @@
               "lat": 19.3885,
               "lng": -99.1863,
               "walkMin": 15
+            },
+            {
+              "category": "hospital",
+              "name": "Clínica Nápoles",
+              "lat": 19.4007,
+              "lng": -99.1851,
+              "walkMin": 17
             }
           ],
           "zone": "gold",
           "zoneShifted": false,
-          "match": 71,
+          "match": 70,
           "matchParts": {
             "commute": 1,
             "price": 0.702,
-            "nearby": 0.6667,
+            "nearby": 0.6,
             "nice": 0
           },
           "pending": [
@@ -1577,6 +1654,20 @@
               "walkMin": 4
             },
             {
+              "category": "school",
+              "name": "Primaria Del Valle Sur",
+              "lat": 19.3758,
+              "lng": -99.168,
+              "walkMin": 6
+            },
+            {
+              "category": "pharmacy",
+              "name": "Farmacia Del Valle Sur",
+              "lat": 19.3739,
+              "lng": -99.1632,
+              "walkMin": 7
+            },
+            {
               "category": "transit",
               "name": "Estación de Metrobús Del Valle Sur",
               "lat": 19.3627,
@@ -1584,8 +1675,8 @@
               "walkMin": 14
             },
             {
-              "category": "health",
-              "name": "Farmacia con consultorio Del Valle Sur",
+              "category": "hospital",
+              "name": "Clínica Del Valle Sur",
               "lat": 19.3716,
               "lng": -99.1793,
               "walkMin": 15
@@ -1593,11 +1684,11 @@
           ],
           "zone": "gold",
           "zoneShifted": false,
-          "match": 80,
+          "match": 78,
           "matchParts": {
             "commute": 1,
             "price": 0.75,
-            "nearby": 0.6667,
+            "nearby": 0.6,
             "nice": 0.5
           },
           "pending": [],
@@ -1741,48 +1832,76 @@
               "walkMin": 4
             },
             {
-              "category": "transit",
-              "name": "Estación de Metrobús Narvarte Poniente",
+              "category": "mall",
+              "name": "Plaza comercial Narvarte Poniente",
               "lat": 19.3925,
               "lng": -99.1512,
               "walkMin": 6
             },
             {
-              "category": "park",
-              "name": "Parque Narvarte Poniente",
+              "category": "transit",
+              "name": "Estación de Metrobús Narvarte Poniente",
               "lat": 19.389,
               "lng": -99.155,
               "walkMin": 7
             },
             {
-              "category": "health",
-              "name": "Farmacia con consultorio Narvarte Poniente",
+              "category": "park",
+              "name": "Parque Narvarte Poniente",
               "lat": 19.3916,
               "lng": -99.1611,
               "walkMin": 9
             },
             {
-              "category": "pet",
-              "name": "Veterinaria Narvarte Poniente",
+              "category": "pharmacy",
+              "name": "Farmacia Narvarte Poniente",
               "lat": 19.3961,
               "lng": -99.1573,
               "walkMin": 5
             },
             {
-              "category": "food",
-              "name": "Café de barrio Narvarte Poniente",
+              "category": "hospital",
+              "name": "Clínica Narvarte Poniente",
               "lat": 19.398,
               "lng": -99.1534,
               "walkMin": 6
+            },
+            {
+              "category": "gym",
+              "name": "Gimnasio Narvarte Poniente",
+              "lat": 19.3942,
+              "lng": -99.1493,
+              "walkMin": 8
+            },
+            {
+              "category": "pet",
+              "name": "Veterinaria Narvarte Poniente",
+              "lat": 19.392,
+              "lng": -99.154,
+              "walkMin": 4
+            },
+            {
+              "category": "food",
+              "name": "Café de barrio Narvarte Poniente",
+              "lat": 19.3915,
+              "lng": -99.1574,
+              "walkMin": 5
+            },
+            {
+              "category": "school",
+              "name": "Primaria Narvarte Poniente",
+              "lat": 19.385,
+              "lng": -99.1506,
+              "walkMin": 14
             }
           ],
           "zone": "gold",
           "zoneShifted": false,
-          "match": 90,
+          "match": 88,
           "matchParts": {
             "commute": 1,
             "price": 0.5984,
-            "nearby": 1,
+            "nearby": 0.9,
             "nice": 1
           },
           "pending": [],
@@ -1961,18 +2080,32 @@
             "walkMin": 7
           },
           {
-            "category": "health",
-            "name": "Farmacia con consultorio Del Valle Centro",
+            "category": "pharmacy",
+            "name": "Farmacia Del Valle Centro",
             "lat": 19.3818,
             "lng": -99.1713,
             "walkMin": 9
           },
           {
-            "category": "food",
-            "name": "Café de barrio Del Valle Centro",
+            "category": "school",
+            "name": "Primaria Del Valle Centro",
             "lat": 19.387,
             "lng": -99.1697,
             "walkMin": 4
+          },
+          {
+            "category": "gym",
+            "name": "Gimnasio Del Valle Centro",
+            "lat": 19.3899,
+            "lng": -99.1671,
+            "walkMin": 6
+          },
+          {
+            "category": "food",
+            "name": "Café de barrio Del Valle Centro",
+            "lat": 19.3881,
+            "lng": -99.1622,
+            "walkMin": 7
           },
           {
             "category": "pet",
@@ -1980,15 +2113,29 @@
             "lat": 19.3794,
             "lng": -99.1592,
             "walkMin": 14
+          },
+          {
+            "category": "hospital",
+            "name": "Clínica Del Valle Centro",
+            "lat": 19.3759,
+            "lng": -99.1707,
+            "walkMin": 15
+          },
+          {
+            "category": "mall",
+            "name": "Plaza comercial Del Valle Centro",
+            "lat": 19.3852,
+            "lng": -99.1792,
+            "walkMin": 17
           }
         ],
         "zone": "gold",
         "zoneShifted": false,
-        "match": 71,
+        "match": 68,
         "matchParts": {
           "commute": 1,
           "price": 0.2619,
-          "nearby": 0.8333,
+          "nearby": 0.7,
           "nice": 0.5
         },
         "pending": [],
@@ -2112,48 +2259,76 @@
             "walkMin": 4
           },
           {
-            "category": "transit",
-            "name": "Estación de Metrobús Narvarte Poniente",
+            "category": "mall",
+            "name": "Plaza comercial Narvarte Poniente",
             "lat": 19.3925,
             "lng": -99.1512,
             "walkMin": 6
           },
           {
-            "category": "park",
-            "name": "Parque Narvarte Poniente",
+            "category": "transit",
+            "name": "Estación de Metrobús Narvarte Poniente",
             "lat": 19.389,
             "lng": -99.155,
             "walkMin": 7
           },
           {
-            "category": "health",
-            "name": "Farmacia con consultorio Narvarte Poniente",
+            "category": "park",
+            "name": "Parque Narvarte Poniente",
             "lat": 19.3916,
             "lng": -99.1611,
             "walkMin": 9
           },
           {
-            "category": "pet",
-            "name": "Veterinaria Narvarte Poniente",
+            "category": "pharmacy",
+            "name": "Farmacia Narvarte Poniente",
             "lat": 19.3961,
             "lng": -99.1573,
             "walkMin": 5
           },
           {
-            "category": "food",
-            "name": "Café de barrio Narvarte Poniente",
+            "category": "hospital",
+            "name": "Clínica Narvarte Poniente",
             "lat": 19.398,
             "lng": -99.1534,
             "walkMin": 6
+          },
+          {
+            "category": "gym",
+            "name": "Gimnasio Narvarte Poniente",
+            "lat": 19.3942,
+            "lng": -99.1493,
+            "walkMin": 8
+          },
+          {
+            "category": "pet",
+            "name": "Veterinaria Narvarte Poniente",
+            "lat": 19.392,
+            "lng": -99.154,
+            "walkMin": 4
+          },
+          {
+            "category": "food",
+            "name": "Café de barrio Narvarte Poniente",
+            "lat": 19.3915,
+            "lng": -99.1574,
+            "walkMin": 5
+          },
+          {
+            "category": "school",
+            "name": "Primaria Narvarte Poniente",
+            "lat": 19.385,
+            "lng": -99.1506,
+            "walkMin": 14
           }
         ],
         "zone": "gold",
         "zoneShifted": false,
-        "match": 90,
+        "match": 88,
         "matchParts": {
           "commute": 1,
           "price": 0.5984,
-          "nearby": 1,
+          "nearby": 0.9,
           "nice": 1
         },
         "pending": [],
@@ -2273,25 +2448,39 @@
             "walkMin": 5
           },
           {
-            "category": "transit",
-            "name": "Estación de Metrobús Nápoles",
+            "category": "mall",
+            "name": "Plaza comercial Nápoles",
             "lat": 19.39,
             "lng": -99.1729,
             "walkMin": 6
           },
           {
-            "category": "food",
-            "name": "Café de barrio Nápoles",
+            "category": "transit",
+            "name": "Estación de Metrobús Nápoles",
             "lat": 19.388,
             "lng": -99.1782,
             "walkMin": 8
           },
           {
-            "category": "health",
-            "name": "Farmacia con consultorio Nápoles",
+            "category": "food",
+            "name": "Café de barrio Nápoles",
             "lat": 19.393,
             "lng": -99.1784,
             "walkMin": 4
+          },
+          {
+            "category": "pharmacy",
+            "name": "Farmacia Nápoles",
+            "lat": 19.3962,
+            "lng": -99.1774,
+            "walkMin": 5
+          },
+          {
+            "category": "gym",
+            "name": "Gimnasio Nápoles",
+            "lat": 19.3963,
+            "lng": -99.1726,
+            "walkMin": 7
           },
           {
             "category": "park",
@@ -2306,15 +2495,22 @@
             "lat": 19.3885,
             "lng": -99.1863,
             "walkMin": 15
+          },
+          {
+            "category": "hospital",
+            "name": "Clínica Nápoles",
+            "lat": 19.4007,
+            "lng": -99.1851,
+            "walkMin": 17
           }
         ],
         "zone": "gold",
         "zoneShifted": false,
-        "match": 71,
+        "match": 70,
         "matchParts": {
           "commute": 1,
           "price": 0.702,
-          "nearby": 0.6667,
+          "nearby": 0.6,
           "nice": 0
         },
         "pending": [
@@ -2464,6 +2660,20 @@
             "walkMin": 4
           },
           {
+            "category": "school",
+            "name": "Primaria Del Valle Sur",
+            "lat": 19.3758,
+            "lng": -99.168,
+            "walkMin": 6
+          },
+          {
+            "category": "pharmacy",
+            "name": "Farmacia Del Valle Sur",
+            "lat": 19.3739,
+            "lng": -99.1632,
+            "walkMin": 7
+          },
+          {
             "category": "transit",
             "name": "Estación de Metrobús Del Valle Sur",
             "lat": 19.3627,
@@ -2471,8 +2681,8 @@
             "walkMin": 14
           },
           {
-            "category": "health",
-            "name": "Farmacia con consultorio Del Valle Sur",
+            "category": "hospital",
+            "name": "Clínica Del Valle Sur",
             "lat": 19.3716,
             "lng": -99.1793,
             "walkMin": 15
@@ -2480,11 +2690,11 @@
         ],
         "zone": "gold",
         "zoneShifted": false,
-        "match": 80,
+        "match": 78,
         "matchParts": {
           "commute": 1,
           "price": 0.75,
-          "nearby": 0.6667,
+          "nearby": 0.6,
           "nice": 0.5
         },
         "pending": [],
@@ -2622,18 +2832,32 @@
             "walkMin": 9
           },
           {
-            "category": "health",
-            "name": "Farmacia con consultorio Portales Sur",
+            "category": "pharmacy",
+            "name": "Farmacia Portales Sur",
             "lat": 19.3711,
             "lng": -99.1532,
             "walkMin": 5
           },
           {
-            "category": "pet",
-            "name": "Veterinaria Portales Sur",
+            "category": "hospital",
+            "name": "Clínica Portales Sur",
             "lat": 19.3728,
             "lng": -99.1493,
             "walkMin": 6
+          },
+          {
+            "category": "pet",
+            "name": "Veterinaria Portales Sur",
+            "lat": 19.369,
+            "lng": -99.1454,
+            "walkMin": 8
+          },
+          {
+            "category": "school",
+            "name": "Primaria Portales Sur",
+            "lat": 19.367,
+            "lng": -99.1501,
+            "walkMin": 4
           },
           {
             "category": "park",
@@ -2641,15 +2865,22 @@
             "lat": 19.3619,
             "lng": -99.1583,
             "walkMin": 14
+          },
+          {
+            "category": "gym",
+            "name": "Gimnasio Portales Sur",
+            "lat": 19.3728,
+            "lng": -99.1616,
+            "walkMin": 15
           }
         ],
         "zone": "blue",
         "zoneShifted": true,
-        "match": 64,
+        "match": 62,
         "matchParts": {
           "commute": 0.4,
           "price": 0.662,
-          "nearby": 0.8333,
+          "nearby": 0.7,
           "nice": 1
         },
         "pending": [],
@@ -2784,8 +3015,15 @@
             "walkMin": 4
           },
           {
-            "category": "health",
-            "name": "Farmacia con consultorio Álamos",
+            "category": "school",
+            "name": "Primaria Álamos",
+            "lat": 19.4011,
+            "lng": -99.1443,
+            "walkMin": 5
+          },
+          {
+            "category": "pharmacy",
+            "name": "Farmacia Álamos",
             "lat": 19.3941,
             "lng": -99.1527,
             "walkMin": 14
@@ -2807,11 +3045,11 @@
         ],
         "zone": "blue",
         "zoneShifted": false,
-        "match": 46,
+        "match": 44,
         "matchParts": {
           "commute": 0.2667,
           "price": 1,
-          "nearby": 0.5,
+          "nearby": 0.4,
           "nice": 0
         },
         "pending": [],

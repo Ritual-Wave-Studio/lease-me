@@ -134,7 +134,7 @@ const seeds: Seed[] = [
     facts: { pet_small: "yes", parking: "yes", terrace: "no" },
     quotes: { pet_small: "Se aceptan mascotas pequeñas", parking: "Un cajón de estacionamiento techado", terrace: "Sin terraza, balcón tipo francés" },
     median: { amount: 17500, scope: "colonia" }, mapLooksGold: true, publisher: "inmobiliaria", daysAgo: 3,
-    near: ["shop", "transit", "park", "health", "food"], far: ["pet"],
+    near: ["shop", "transit", "park", "pharmacy", "school", "gym", "food"], far: ["pet", "hospital", "mall"],
   },
   {
     n: 2, title: "Depa remodelado con roof garden privado", colonia: "Narvarte Poniente",
@@ -143,7 +143,7 @@ const seeds: Seed[] = [
     facts: { pet_small: "yes", parking: "yes", terrace: "yes" },
     quotes: { pet_small: "Pet friendly", parking: "Incluye un lugar de estacionamiento", terrace: "Roof garden privado de 12 m²" },
     median: { amount: 16000, scope: "colonia" }, mapLooksGold: true, publisher: "particular", daysAgo: 6,
-    near: ["shop", "transit", "park", "health", "pet", "food"], far: [],
+    near: ["shop", "mall", "transit", "park", "pharmacy", "hospital", "gym", "pet", "food"], far: ["school"],
   },
   {
     n: 3, title: "Departamento iluminado a dos cuadras de Insurgentes", colonia: "Nápoles",
@@ -152,7 +152,7 @@ const seeds: Seed[] = [
     facts: { parking: "no" },
     quotes: { parking: "No cuenta con estacionamiento" },
     median: { amount: 17000, scope: "alcaldia" }, mapLooksGold: true, publisher: "inmobiliaria", daysAgo: 9,
-    near: ["shop", "transit", "food", "health"], far: ["park", "pet"],
+    near: ["shop", "mall", "transit", "food", "pharmacy", "gym"], far: ["park", "pet", "hospital"],
   },
   {
     n: 4, title: "Depa de dos baños en calle tranquila", colonia: "Del Valle Sur",
@@ -161,7 +161,7 @@ const seeds: Seed[] = [
     facts: { pet_small: "yes", parking: "yes", terrace: "no" },
     quotes: { pet_small: "Mascotas pequeñas bienvenidas", parking: "Estacionamiento para un auto" },
     median: { amount: 16800, scope: "colonia" }, mapLooksGold: true, publisher: "particular", daysAgo: 2,
-    near: ["shop", "park", "food", "pet"], far: ["transit", "health"],
+    near: ["shop", "park", "food", "pet", "school", "pharmacy"], far: ["transit", "hospital"],
   },
   {
     n: 5, title: "Departamento amplio con terraza cerca del mercado", colonia: "Portales Sur",
@@ -170,7 +170,7 @@ const seeds: Seed[] = [
     facts: { pet_small: "yes", parking: "yes", terrace: "yes" },
     quotes: { pet_small: "Acepta mascotas", parking: "Un cajón de estacionamiento", terrace: "Terraza con lavadero" },
     median: { amount: 14200, scope: "colonia" }, mapLooksGold: true, publisher: "particular", daysAgo: 8,
-    near: ["shop", "transit", "food", "health", "pet"], far: ["park"],
+    near: ["shop", "transit", "food", "pharmacy", "hospital", "pet", "school"], far: ["park", "gym"],
   },
   {
     n: 6, title: "Depa en planta alta con mucha luz", colonia: "Álamos",
@@ -179,7 +179,7 @@ const seeds: Seed[] = [
     facts: { pet_small: "yes", parking: "no", terrace: "no" },
     quotes: { pet_small: "Se permite una mascota chica" },
     median: null, mapLooksGold: false, publisher: "inmobiliaria", daysAgo: 15,
-    near: ["shop", "transit", "park"], far: ["health", "food", "pet"],
+    near: ["shop", "transit", "park", "school"], far: ["pharmacy", "food", "pet"],
   },
 ];
 
@@ -187,7 +187,11 @@ const POI_NAME: Record<PoiCategory, string> = {
   shop: "Mercado",
   transit: "Estación de Metrobús",
   park: "Parque",
-  health: "Farmacia con consultorio",
+  mall: "Plaza comercial",
+  pharmacy: "Farmacia",
+  hospital: "Clínica",
+  school: "Primaria",
+  gym: "Gimnasio",
   pet: "Veterinaria",
   food: "Café de barrio",
 };
@@ -390,7 +394,7 @@ status(24000, "commutes", "working", 4);
 status(24200, "neighborhood", "working", 4);
 push(25400, { agent: "commutes", type: "listing_discarded", payload: discarded[2] });
 status(27800, "commutes", "done", 8, "Medí ida y regreso de 8 depas. Uno quedó fuera por tiempo.");
-status(28200, "neighborhood", "done", 7, "Ubiqué súper, transporte, parques, salud, veterinarias y cafés.");
+status(28200, "neighborhood", "done", 7, "Ubiqué súper, plazas, transporte, parques, farmacias, clínicas, escuelas, gimnasios, veterinarias y cafés.");
 
 status(28600, "curator", "working", 0, "Calculando el match y armando las cartas.");
 push(29400, { agent: "curator", type: "listing_discarded", payload: discarded[3] });
