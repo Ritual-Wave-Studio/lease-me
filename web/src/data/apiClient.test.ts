@@ -57,6 +57,26 @@ describe("apiClient", () => {
     expect(JSON.parse(init?.body as string)).toEqual({ anchors, criteria });
   });
 
+  it("con sesión manda el token al lanzar la misión", async () => {
+    fetchMock.mockResolvedValue(json({ missionId: "m1" }));
+    await createApiClient("https://api.test", async () => "tok").startMission(anchors, criteria);
+    const [, init] = fetchMock.mock.calls[0];
+    expect(new Headers(init?.headers).get("authorization")).toBe("Bearer tok");
+  });
+
+  it("si no se puede leer la sesión da un error claro y no llama a la API", async () => {
+    const client = createApiClient("https://api.test", async () => { throw new Error("almacenamiento"); });
+    await expect(client.startMission(anchors, criteria)).rejects.toThrow("No se pudo leer la sesión");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sin sesión no manda cabecera de autorización", async () => {
+    fetchMock.mockResolvedValue(json({ missionId: "m1" }));
+    await createApiClient("https://api.test", async () => null).startMission(anchors, criteria);
+    const [, init] = fetchMock.mock.calls[0];
+    expect(new Headers(init?.headers).get("authorization")).toBeNull();
+  });
+
   it("lee el resultado de la misión", async () => {
     fetchMock.mockResolvedValue(json(demo.result));
     expect(await createApiClient("https://api.test").getResult("m1")).toEqual(demo.result);

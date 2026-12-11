@@ -3,12 +3,24 @@ import type { MissionClient, MissionStream } from "./missionClient";
 
 const TIMEOUT_MS = 30_000;
 
-async function request<T>(url: string, body?: unknown): Promise<T> {
+/** Da el token de la sesión abierta, o nulo si no hay. */
+export type TokenSource = () => Promise<string | null>;
+
+async function request<T>(url: string, body?: unknown, token?: TokenSource): Promise<T> {
   let res: Response;
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  let bearer: string | null = null;
+  try {
+    bearer = token ? await token() : null;
+  } catch {
+    throw new Error("No se pudo leer la sesión");
+  }
+  if (bearer) headers.Authorization = `Bearer ${bearer}`;
   try {
     res = await fetch(url, {
       method: body === undefined ? "GET" : "POST",
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      headers: Object.keys(headers).length > 0 ? headers : undefined,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -30,14 +42,14 @@ function parseEvent(data: string): MissionEvent | null {
 }
 
 /** Habla con la API de Lease.me por HTTP y SSE. */
-export function createApiClient(baseUrl: string): MissionClient {
+export function createApiClient(baseUrl: string, token?: TokenSource): MissionClient {
   const base = baseUrl.replace(/\/+$/, "");
 
   return {
     getZones: (anchors, idealMin, maxMin) =>
-      request<Zones>(`${base}/zones`, { anchors, idealMin, maxMin }),
+      request<Zones>(`${base}/zones`, { anchors, idealMin, maxMin }, token),
     startMission: (anchors, criteria) =>
-      request<{ missionId: string }>(`${base}/missions`, { anchors, criteria }),
+      request<{ missionId: string }>(`${base}/missions`, { anchors, criteria }, token),
     getResult: (missionId) => request<MissionResult>(`${base}/missions/${missionId}`),
 
     streamEvents(missionId, onEvent, onError, opts): MissionStream {

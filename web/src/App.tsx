@@ -1,5 +1,7 @@
 import { useMemo } from "react";
+import { AuthGate } from "./components/AuthGate";
 import { TopBar } from "./components/TopBar";
+import { createAuth, type Auth } from "./data/auth";
 import { createMissionClient } from "./data/missionClient";
 import { Duelo } from "./screens/Duelo";
 import { Cartas } from "./screens/Cartas";
@@ -9,9 +11,9 @@ import { Lugares } from "./screens/Lugares";
 import { Mision } from "./screens/Mision";
 import { StoreProvider, useStore } from "./state/store";
 
-function Screen() {
+function Screen({ auth }: { auth: Auth | null }) {
   const { state } = useStore();
-  const client = useMemo(() => createMissionClient(), []);
+  const client = useMemo(() => createMissionClient(auth ? () => auth.token() : undefined), [auth]);
   return (
     <main className="screen" data-step={state.step}>
       {state.step === "lugares" && <Lugares client={client} />}
@@ -24,11 +26,14 @@ function Screen() {
 }
 
 export default function App() {
+  const auth = useMemo(() => createAuth(), []);
   return (
     <StoreProvider>
       <div className="app">
         <TopBar />
-        <Screen />
+        <AuthGate auth={auth}>
+          <Screen auth={auth} />
+        </AuthGate>
       </div>
     </StoreProvider>
   );

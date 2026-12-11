@@ -291,3 +291,55 @@ describe("/mcp", () => {
     expect(body.result.structuredContent.cartas).toHaveLength(store.result(missionId)!.cards.length);
   });
 });
+
+describe("POST /missions con sesión obligatoria", () => {
+  const verify = async (token: string) => token === "buena";
+  const launch = (base: string, token?: string) =>
+    fetch(`${base}/missions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ anchors, criteria }),
+    });
+
+  it("sin sesión responde 401 y no lanza", async () => {
+    const { base, store } = await start({ requireUser: verify });
+    expect((await launch(base)).status).toBe(401);
+    expect((await launch(base, "mala")).status).toBe(401);
+    expect(store.running()).toBe(0);
+  });
+
+  it("con una sesión válida lanza la misión", async () => {
+    const { base } = await start({ requireUser: verify });
+    const res = await launch(base, "buena");
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { missionId: string }).missionId).toBeTruthy();
+  });
+
+  it("si revisar la sesión falla responde 401, no 500", async () => {
+    const { base } = await start({ requireUser: async () => { throw new Error("Supabase caído"); } });
+    expect((await launch(base, "buena")).status).toBe(401);
+  });
+
+  it("la misma Idempotency-Key de dos personas no comparte misión", async () => {
+    const { base } = await start({ requireUser: async (t: string) => t === "ana" || t === "beto" });
+    const send = (token: string) =>
+      fetch(`${base}/missions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, "Idempotency-Key": "k1" },
+        body: JSON.stringify({ anchors, criteria }),
+      }).then((r) => r.json() as Promise<{ missionId: string }>);
+    const a = await send("ana");
+    const b = await send("beto");
+    expect(b.missionId).not.toBe(a.missionId);
+    expect((await send("ana")).missionId).toBe(a.missionId);
+  });
+
+  it("CORS deja pasar la cabecera Authorization", async () => {
+    const { base } = await start({ requireUser: verify });
+    const res = await fetch(`${base}/missions`, {
+      method: "OPTIONS",
+      headers: { Origin: "https://web.test", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization,content-type" },
+    });
+    expect(res.headers.get("access-control-allow-headers")?.toLowerCase()).toContain("authorization");
+  });
+});
