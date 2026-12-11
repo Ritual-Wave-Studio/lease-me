@@ -1002,3 +1002,9 @@ a.btn--violet {
 .grid-2 input {
   width: 100%;
 }
+
+.tag--median {
+  align-self: flex-start;
+  margin: 0;
+  background: var(--lime);
+}

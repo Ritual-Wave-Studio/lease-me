@@ -198,4 +198,10 @@ export const en: Record<TextKey, string> = {
   latitude: "Latitude",
   longitude: "Longitude",
   draft_pin: "New",
+  vs_median_below_colonia: "{pct}% below the neighborhood median ({amount})",
+  vs_median_above_colonia: "{pct}% above the neighborhood median ({amount})",
+  vs_median_below_alcaldia: "{pct}% below the borough median ({amount})",
+  vs_median_above_alcaldia: "{pct}% above the borough median ({amount})",
+  vs_median_same: "At the area median ({amount})",
+  hours_week: "{h} h a week",
 };

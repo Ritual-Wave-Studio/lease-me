@@ -72,6 +72,16 @@ function anchorLabel(card: Card, anchors: Anchor[], anchorId: string, lang: Lang
   return t(lang, "place_n", { n: ids.indexOf(anchorId) + 1 });
 }
 
+/** "10% abajo de la mediana de la colonia ($18,000)", o null si no hay mediana. */
+function medianLine(card: Card, lang: Lang): string | null {
+  const { median, listing } = card;
+  if (!median || !(median.amount > 0)) return null;
+  const pct = Math.round(((listing.price - median.amount) / median.amount) * 100);
+  const amount = money(median.amount, lang);
+  if (pct === 0) return t(lang, "vs_median_same", { amount });
+  return t(lang, `vs_median_${pct < 0 ? "below" : "above"}_${median.scope}`, { pct: Math.abs(pct), amount });
+}
+
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="stat" role="group" aria-label={label}>
@@ -85,6 +95,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 function Summary({ card, allCards, anchors, lang }: { card: Card; allCards: Card[]; anchors: Anchor[]; lang: Lang }) {
   const versus = card.zone === "blue" ? blueComparison(card, allCards) : null;
   const worst = worstAnchor(card.commutes);
+  const vsMedian = medianLine(card, lang);
   const nearby = new Set(card.pois.filter((p) => p.walkMin <= 10).map((p) => p.category)).size;
   return (
     <>
@@ -98,6 +109,7 @@ function Summary({ card, allCards, anchors, lang }: { card: Card; allCards: Card
       )}
       {card.zoneShifted && <p className="notice notice--warn">{t(lang, "zone_shifted")}</p>}
       <p>{card.why}</p>
+      {vsMedian && <p className="tag tag--median">{vsMedian}</p>}
       <div className="stats">
         {worst && (
           <Stat
@@ -191,7 +203,13 @@ function Commutes({ card, anchors, lang }: { card: Card; anchors: Anchor[]; lang
             </div>
             <div className="muted small">
               {t(lang, MODE_KEY[c.mode])} · {t(lang, "commute_depart", { time: c.departAt })}
-              {returnTrip && <> · {t(lang, "commute_back", { n: returnTrip.minutes })}</>}
+              {returnTrip && (
+                <>
+                  {" "}
+                  · {t(lang, "commute_back", { n: returnTrip.minutes })} ·{" "}
+                  {t(lang, "hours_week", { h: (((c.minutes + returnTrip.minutes) * 5) / 60).toFixed(1) })}
+                </>
+              )}
             </div>
             {hasTraffic && (
               <div className="commute__traffic">

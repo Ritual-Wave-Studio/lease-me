@@ -74,6 +74,31 @@ describe("CardView", () => {
     expect(panel).not.toHaveTextContent("zz9");
   });
 
+  it("Resumen compara el precio contra la mediana de su colonia", () => {
+    const cheap = card({ listing: listing({ price: 16200 }), median: { amount: 18000, scope: "colonia" } });
+    expect(show(cheap)).toHaveTextContent("10% abajo de la mediana de la colonia ($18,000)");
+  });
+
+  it("Resumen dice cuando está arriba de la mediana de la alcaldía", () => {
+    const dear = card({ listing: listing({ price: 19800 }), median: { amount: 18000, scope: "alcaldia" } });
+    expect(show(dear)).toHaveTextContent("10% arriba de la mediana de la alcaldía ($18,000)");
+  });
+
+  it("Resumen sin mediana no compara el precio", () => {
+    expect(show(card()).textContent).not.toMatch(/mediana|NaN/);
+  });
+
+  it("Trayectos suma las horas a la semana de ida y regreso, cinco días", () => {
+    const c = card({ commutes: [commute({ minutes: 39 }), commute({ direction: "from", minutes: 43 })] });
+    const panel = show(c, undefined, "Trayectos");
+    expect(within(panel).getByRole("listitem", { name: "Trabajo" })).toHaveTextContent("6.8 h a la semana");
+  });
+
+  it("Trayectos sin regreso no inventa las horas a la semana", () => {
+    const panel = show(card({ commutes: [commute({ minutes: 39 })] }), undefined, "Trayectos");
+    expect(panel.textContent).not.toMatch(/a la semana/);
+  });
+
   it("Resumen lista lo que el anuncio no dice como por confirmar", () => {
     const panel = show(card({ pending: ["no_aval", "pet_small"] }));
     expect(panel).toHaveTextContent("Por confirmar");

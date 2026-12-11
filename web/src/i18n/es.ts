@@ -196,6 +196,12 @@ export const es = {
   latitude: "Latitud",
   longitude: "Longitud",
   draft_pin: "Nuevo",
+  vs_median_below_colonia: "{pct}% abajo de la mediana de la colonia ({amount})",
+  vs_median_above_colonia: "{pct}% arriba de la mediana de la colonia ({amount})",
+  vs_median_below_alcaldia: "{pct}% abajo de la mediana de la alcaldía ({amount})",
+  vs_median_above_alcaldia: "{pct}% arriba de la mediana de la alcaldía ({amount})",
+  vs_median_same: "En la mediana de la zona ({amount})",
+  hours_week: "{h} h a la semana",
 } as const;
 
 export type TextKey = keyof typeof es;
