@@ -142,9 +142,21 @@ describe("mapboxZones", () => {
     expect(inMultiPolygon({ lat: 19.4, lng: -99.155 }, z.gold)).toBe(true);
   });
 
-  it("más de 60 minutos no cabe en una isócrona: se limita a 60", async () => {
+  it("un máximo de más de 60 min no cabe en una isócrona: la dorada sale de Mapbox y la azul de un círculo aproximado", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => iso(19.4, -99.16));
-    await mapboxZones({ token: "t", fetch: fetchMock, now }).zones([anchor("a1", 19.4, -99.16)], 50, 75);
-    expect(new URL(String(fetchMock.mock.calls[0][0])).searchParams.get("contours_minutes")).toBe("50,60");
+    const z = await mapboxZones({ token: "t", fetch: fetchMock, now }).zones([anchor("a1", 19.4, -99.16)], 30, 120);
+    expect(new URL(String(fetchMock.mock.calls[0][0])).searchParams.get("contours_minutes")).toBe("30");
+    expect(inMultiPolygon({ lat: 19.4, lng: -99.16 }, z.gold)).toBe(true);
+    // A 120 min en auto el círculo llega mucho más lejos que el cuadro de prueba de 0.1°.
+    expect(inMultiPolygon({ lat: 19.6, lng: -99.16 }, z.blue)).toBe(true);
+    expect(z.approximateAnchorIds).toEqual(["a1"]);
+  });
+
+  it("si hasta el ideal pasa de 60 min, todo va con círculos", async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    const z = await mapboxZones({ token: "t", fetch: fetchMock, now }).zones([anchor("a1", 19.4, -99.16)], 70, 120);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(z.approximateAnchorIds).toEqual(["a1"]);
+    expect(inMultiPolygon({ lat: 19.4, lng: -99.16 }, z.gold)).toBe(true);
   });
 });

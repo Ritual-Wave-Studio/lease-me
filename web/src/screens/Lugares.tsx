@@ -318,7 +318,7 @@ export function Lugares({ client, placeSearch }: { client: MissionClient; placeS
             <input
               type="range"
               min={15}
-              max={60}
+              max={120}
               step={5}
               aria-label={t(lang, "max_commute")}
               value={criteria.maxMin}

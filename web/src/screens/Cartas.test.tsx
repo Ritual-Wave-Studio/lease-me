@@ -49,6 +49,26 @@ describe("Cartas", () => {
     expect(blue).toHaveTextContent("Azul 64");
   });
 
+  it("se puede elegir ver todas, solo doradas o solo azules, con cuántas hay de cada una", () => {
+    renderWithStore(<Cartas />, withCards([g1, g2, b1]));
+    const filter = screen.getByRole("group", { name: /zona/i });
+    expect(within(filter).getByRole("button", { name: /todas.*3/i })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(filter).getByRole("button", { name: /azul.*1/i }));
+    expect(screen.queryByText("Dorada 90")).toBeNull();
+    expect(screen.getAllByText("Azul 64").length).toBeGreaterThan(0);
+    fireEvent.click(within(filter).getByRole("button", { name: /dorada.*2/i }));
+    expect(screen.queryByText("Azul 64")).toBeNull();
+    expect(screen.getAllByText("Dorada 90").length).toBeGreaterThan(0);
+  });
+
+  it("si no salió ninguna azul, lo explica y lleva a subir el trayecto máximo", () => {
+    renderWithStore(<Cartas />, withCards([g1, g2]));
+    fireEvent.click(screen.getByRole("button", { name: /azul.*0/i }));
+    expect(screen.getByText(/ninguna carta quedó en tu zona azul/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /subir el trayecto máximo/i }));
+    expect(readState().step).toBe("lugares");
+  });
+
   it("abre con la carta dorada de mayor match", () => {
     renderWithStore(<Cartas />, withCards([b1, g1, g2]));
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Dorada 90");

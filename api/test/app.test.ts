@@ -70,6 +70,12 @@ describe("GET /health", () => {
 });
 
 describe("POST /zones", () => {
+  it("acepta un trayecto máximo de hasta 2 horas", async () => {
+    const { post } = await start();
+    const res = await post("/zones", { anchors, idealMin: 30, maxMin: 120 });
+    expect(res.status).toBe(200);
+  });
+
   it("devuelve las zonas de las anclas", async () => {
     const { post } = await start();
     const res = await post("/zones", { anchors, idealMin: 30, maxMin: 45 });
@@ -82,7 +88,7 @@ describe("POST /zones", () => {
   it.each([
     ["sin anclas", { anchors: [], idealMin: 30, maxMin: 45 }],
     ["máximo menor que el ideal", { anchors, idealMin: 45, maxMin: 30 }],
-    ["máximo arriba del tope", { anchors, idealMin: 30, maxMin: 90 }],
+    ["máximo arriba del tope", { anchors, idealMin: 30, maxMin: 150 }],
     ["latitud imposible", { anchors: [{ ...anchors[0], lat: 190 }], idealMin: 30, maxMin: 45 }],
     ["medio desconocido", { anchors: [{ ...anchors[0], mode: "cohete" }], idealMin: 30, maxMin: 45 }],
     ["hora mal escrita", { anchors: [{ ...anchors[0], arriveAt: "9am" }], idealMin: 30, maxMin: 45 }],

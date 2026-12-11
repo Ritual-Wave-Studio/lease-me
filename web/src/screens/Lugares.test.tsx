@@ -27,6 +27,12 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe("Lugares", () => {
+  it("el trayecto máximo llega hasta 2 horas", () => {
+    renderWithStore(<Lugares client={fakeClient()} />);
+    const max = screen.getByRole("slider", { name: /aguanto/i });
+    expect(max.getAttribute("max")).toBe("120");
+  });
+
   it("sin anclas no deja continuar ni pide zonas", async () => {
     const client = fakeClient();
     renderWithStore(<Lugares client={client} />);
