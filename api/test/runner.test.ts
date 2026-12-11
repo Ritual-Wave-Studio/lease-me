@@ -374,6 +374,35 @@ describe("runMission", () => {
     expect(card.zone).toBe("blue"); // 40 min desde el nuevo punto
   });
 
+  it("si falla volver a medir un anuncio movido, se queda donde estaba y lo descartado no reaparece", async () => {
+    const sale = sample({ lat: 19.39 });
+    const falla = sample({ lat: 19.39 });
+    let calls = 0;
+    const { run } = setup([], {
+      source: {
+        label: "reubica",
+        colonias: () => [NARVARTE],
+        search: async () => [sale, falla],
+        enrich: async (items) =>
+          items.map((i) => ({ ...i, listing: { ...i.listing, lat: i.listing.id === sale.listing.id ? 19.42 : 19.395 } })),
+      },
+      routes: {
+        label: "falla al remedir",
+        route: async (q) => {
+          const home = q.to.lat === anchors[0].lat ? q.from : q.to;
+          if (home.lat === 19.395 && ++calls > 0) throw new Error("ruta caída");
+          return q.mode === "car" ? { minutes: Math.round(25 + (home.lat - 19.39) * 1500), freeFlowMinutes: 20 } : { minutes: 12 };
+        },
+      },
+    });
+    const events = await run();
+    const cards = ofType(events, "card_ready").map((e) => e.payload.card);
+    const discarded = ofType(events, "listing_discarded").map((e) => e.payload.listingId);
+    expect(discarded).toEqual([sale.listing.id]);
+    expect(cards.map((c) => c.listing.id)).toEqual([falla.listing.id]);
+    expect(cards[0].listing.lat).toBe(19.39);
+  });
+
   it("si el lector falla, la misión sigue con lo que ya traía el anuncio y lo dice", async () => {
     const { run } = setup([sample()], {
       source: {

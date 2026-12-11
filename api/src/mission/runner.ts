@@ -202,30 +202,39 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
     // Lector: completa el detalle solo de lo que quedó dentro de tu tiempo, si el buscador sabe hacerlo.
     await status("reader", "working", 0, "Leyendo cada anuncio y guardando la cita de cada dato.");
     let readerNote = "Lo que un anuncio no dice queda como pregunta para el mensaje.";
+    let detailed: SourceListing[] | null = null;
     if (source.enrich && inZone.length > 0) {
       try {
-        const detailed = await source.enrich(inZone.map(({ item }) => item));
-        if (detailed.length === inZone.length) {
-          const next: typeof inZone = [];
-          for (const [i, { item, commutes }] of inZone.entries()) {
-            const fresh = detailed[i];
-            const moved = fresh.listing.lat !== item.listing.lat || fresh.listing.lng !== item.listing.lng;
-            if (!moved) {
-              next.push({ item: fresh, commutes });
-              continue;
-            }
-            // Con la dirección del anuncio el punto cambió: se vuelve a medir desde ahí.
-            const remeasured = await measure(routes, fresh, anchors);
-            const out = outOfZone(remeasured);
-            if (out !== false) await dropOut(fresh, out);
-            else next.push({ item: fresh, commutes: remeasured });
-          }
-          inZone = next;
-        }
+        detailed = await source.enrich(inZone.map(({ item }) => item));
       } catch (error) {
         deps.log?.(error);
         readerNote = "No se pudo leer el detalle de los anuncios: lo que falta queda como pregunta para el mensaje.";
       }
+    }
+    if (detailed && detailed.length === inZone.length) {
+      const next: typeof inZone = [];
+      for (const [i, { item, commutes }] of inZone.entries()) {
+        const fresh = detailed[i];
+        const moved = fresh.listing.lat !== item.listing.lat || fresh.listing.lng !== item.listing.lng;
+        if (!moved) {
+          next.push({ item: fresh, commutes });
+          continue;
+        }
+        // Con la dirección del anuncio el punto cambió: se vuelve a medir desde ahí.
+        let remeasured: Commute[];
+        try {
+          remeasured = await measure(routes, fresh, anchors);
+        } catch (error) {
+          // Sin poder medir desde la dirección, el anuncio se queda donde ya estaba medido.
+          deps.log?.(error);
+          next.push({ item: { ...fresh, listing: { ...fresh.listing, lat: item.listing.lat, lng: item.listing.lng } }, commutes });
+          continue;
+        }
+        const out = outOfZone(remeasured);
+        if (out !== false) await dropOut(fresh, out);
+        else next.push({ item: fresh, commutes: remeasured });
+      }
+      inZone = next;
     }
     await status("reader", "done", inZone.length, readerNote);
     await status("commutes", "done", candidates.length, `Medí ${plural(candidates.length, "depa", "depas")}; ${inZone.length} quedan dentro de tu tiempo máximo.`);

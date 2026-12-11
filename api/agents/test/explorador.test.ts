@@ -47,7 +47,7 @@ test("más de 6 colonias se recortan a 6", async () => {
   assert.equal(new Set(j.llamadas.map((l) => l.colonia)).size, 6);
 });
 
-test("plazo por portal: Lamudi 40 s, Pincali 30 s, el resto 25 s", async () => {
+test("plazo por portal: Lamudi 40 s, Pincali y Trovit 30 s, el resto 25 s", async () => {
   const j = jacobsFalso((i) => ok([anuncio(i.portal, i.portal + "1"), anuncio(i.portal, i.portal + "2"), anuncio(i.portal, i.portal + "3")]));
   await explorar([COL], { jacobs: j, emitir: () => {}, facebook: false, filtros: F });
   const plazo = Object.fromEntries(j.llamadas.map((l) => [l.portal, l.plazo_s]));
