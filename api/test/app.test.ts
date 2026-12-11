@@ -399,6 +399,15 @@ describe("POST /missions con topes diarios", () => {
     expect((await launch(base, jwt("ana"), "k2")).status).toBe(429);
   });
 
+  it("detrás del proxy de Railway cuenta por la IP real (X-Forwarded-For)", async () => {
+    const { base } = await start({ limits: { perUser: 1, perDay: 10 } });
+    const from = (ip: string) =>
+      fetch(`${base}/missions`, { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": ip }, body: JSON.stringify({ anchors, criteria }) });
+    expect((await from("1.1.1.1")).status).toBe(200);
+    expect((await from("2.2.2.2")).status).toBe(200);
+    expect((await from("1.1.1.1")).status).toBe(429);
+  });
+
   it("sin sesión obligatoria cuenta por dirección IP", async () => {
     const { base } = await start({ limits: { perUser: 1, perDay: 10 } });
     expect((await launch(base)).status).toBe(200);
