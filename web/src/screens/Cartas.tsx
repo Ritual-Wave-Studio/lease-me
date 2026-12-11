@@ -7,6 +7,7 @@ import { t } from "../i18n";
 import { useStore } from "../state/store";
 
 type MapMode = "walk" | "commutes";
+type ZoneFilter = "all" | "gold" | "blue";
 
 /** Orden de la mano: doradas antes que azules y, dentro de cada zona, mayor match primero. */
 const byHand = (a: Card, b: Card) =>
@@ -18,8 +19,11 @@ export function Cartas() {
   const [mapMode, setMapMode] = useState<MapMode>("walk");
   const [hidden, setHidden] = useState<PoiCategory[]>([]);
   const [pickingRival, setPickingRival] = useState(false);
+  const [zoneFilter, setZoneFilter] = useState<ZoneFilter>("all");
 
-  const visible = mission.cards.filter((c) => !dismissed.includes(c.id)).sort(byHand);
+  const inHand = mission.cards.filter((c) => !dismissed.includes(c.id)).sort(byHand);
+  const visible = zoneFilter === "all" ? inHand : inHand.filter((c) => c.zone === zoneFilter);
+  const count = (zone: ZoneFilter) => (zone === "all" ? inHand.length : inHand.filter((c) => c.zone === zone).length);
   const selected = visible.find((c) => c.id === state.selectedCardId) ?? visible[0] ?? null;
   const select = (id: string) => {
     setPickingRival(false);
@@ -77,12 +81,27 @@ export function Cartas() {
           .filter((p) => !hidden.includes(p.category))
           .map((p, i) => ({ id: `poi-${i}-${p.name}`, lat: p.lat, lng: p.lng, label: p.name, kind: "poi" }))
       : [];
-  const rivals = visible.filter((c) => c.id !== selected?.id);
+  const rivals = inHand.filter((c) => c.id !== selected?.id);
 
   return (
     <>
       <aside className="hand">
         <p className="eyebrow">{t(lang, "hand")}</p>
+        <div className="seg" role="group" aria-label={t(lang, "zone_filter")}>
+          {(["all", "gold", "blue"] as const).map((zone) => (
+            <button key={zone} type="button" aria-pressed={zoneFilter === zone} onClick={() => setZoneFilter(zone)}>
+              {t(lang, zone === "all" ? "zone_all" : zone === "gold" ? "zone_gold" : "zone_blue")} ({count(zone)})
+            </button>
+          ))}
+        </div>
+        {zoneFilter === "blue" && count("blue") === 0 && (
+          <div className="notice notice--warn">
+            <p>{t(lang, "no_blue_cards")}</p>
+            <button type="button" className="btn" onClick={() => dispatch({ type: "go", step: "lugares" })}>
+              {t(lang, "raise_max_commute")}
+            </button>
+          </div>
+        )}
         <HandList cards={visible} selectedId={selected?.id ?? null} liked={liked} lang={lang} onSelect={select} />
         <button
           type="button"

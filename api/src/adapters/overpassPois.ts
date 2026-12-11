@@ -59,12 +59,17 @@ export function overpassPois(opts: { fetch?: typeof fetch; endpoint?: string } =
       if (points.length === 0) return [];
       const res = await fetchFn(opts.endpoint ?? ENDPOINT, {
         method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": "leaseme/0.1 (github.com/Ritual-Wave-Studio/lease-me)",
+        },
         body: `data=${encodeURIComponent(query(points))}`,
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (!res.ok) throw new Error(`Overpass respondió ${res.status}`);
-      const { elements = [] } = (await res.json()) as { elements?: Element[] };
+      const { elements = [], remark } = (await res.json()) as { elements?: Element[]; remark?: string };
+      // Overpass contesta 200 aunque la consulta se haya cortado: lo dice en "remark".
+      if (remark && /error/i.test(remark)) throw new Error(`Overpass: ${remark}`);
 
       const places = elements.flatMap((el) => {
         const lat = el.lat ?? el.center?.lat;
