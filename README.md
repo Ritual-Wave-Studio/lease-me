@@ -42,7 +42,8 @@ Cada dependencia externa entra por un puerto (`api/src/ports.ts`) y hoy tiene un
 | Anuncios | Catálogo de muestra: anuncios inventados de 27 colonias, siempre los mismos. Con `JACOBS_MCP_URL` y `JACOBS_MCP_TOKEN`, los agentes de `api/agents` (Explorador, Lector y Verificador) leen portales reales con el investigador; ese camino está probado con respuestas simuladas, falta correrlo en vivo. | Probarlo en vivo. Los anuncios reales se ubican por su dirección (Nominatim, sin llave); si no traen dirección, cerca del centro de su colonia. Si al listado le falta precio, m², recámaras o baños, se lee la página del anuncio antes de descartarlo. |
 | Trayectos | Con `MAPBOX_TOKEN`, Mapbox Directions: en auto, con tráfico de un martes típico (`driving-traffic`) contra sin tráfico (`driving`); a pie y en bici, sus perfiles. Transporte público y cualquier fallo caen a la estimación por distancia. Sin token, todo es estimado. | |
 | Zonas | Con `MAPBOX_TOKEN`, isócronas de Mapbox (hasta 60 min; en auto con tráfico a la hora de salida). Transporte público y fallos usan el círculo y se marcan aproximados. Sin token, círculos. | |
-| Lugares cercanos | OpenStreetMap vía Overpass, sin llave. Si no responde, las cartas salen sin lugares y la misión lo dice. | |
+| Lugares cercanos | Con `MAPBOX_TOKEN`, búsqueda por categoría de Mapbox (se cobra por consulta, unas 10 por depa); si no responde, OpenStreetMap vía Overpass. Si nada responde, las cartas salen sin lugares y la misión lo dice. | |
+| Seguridad | Archivo incluido `api/data/seguridad-colonias.json`: carpetas de investigación de la Fiscalía de la CDMX ([datos abiertos](https://datos.cdmx.gob.mx/dataset/carpetas-de-investigacion-fgj-de-la-ciudad-de-mexico)) de 2024, ya agregadas por colonia en [jjsantos01/delitos-colonias](https://github.com/jjsantos01/delitos-colonias), con población del IECM 2022. Cuenta robos, lesiones, homicidios, amenazas, delitos sexuales, secuestro y extorsión (sin violencia familiar), por cada 10 mil habitantes; baja, media o alta por tercios de la ciudad. | |
 | Misiones | En memoria: se pierden al reiniciar. | Postgres. |
 
 El match, las zonas, la mediana y el costo de entrada se calculan con las reglas de `shared/`, las mismas que usa el front.
@@ -55,6 +56,7 @@ Variables de entorno de la API:
 | `CORS_ORIGIN` | Orígenes del front permitidos, separados por coma. Vacía: cualquiera. |
 | `MISSION_STEP_MS` | Pausa entre eventos de la misión, para poder seguirla en pantalla. Por omisión 250. |
 | `POIS` | Con `none` no consulta lugares cercanos. |
+| `SAFETY` | Con `none` las cartas salen sin seguridad. |
 | `JACOBS_MCP_URL`, `JACOBS_MCP_TOKEN` | Con las dos, los anuncios salen del investigador y no del catálogo de muestra. Se buscan hasta 6 colonias por misión. |
 | `GEOCODER` | Con `none` no ubica por dirección: todo anuncio real queda cerca del centro de su colonia. |
 | `LISTINGS_FACEBOOK` | Con `1` suma Facebook Marketplace como quinta fuente. |

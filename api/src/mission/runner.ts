@@ -23,6 +23,7 @@ import type {
   RouteProvider,
   SourceListing,
   Verifier,
+  SafetyProvider,
   ZoneProvider,
 } from "../ports";
 import { buildCard, chipFacts, CHIP_LABEL } from "./card";
@@ -38,6 +39,8 @@ export interface MissionDeps {
   routes: RouteProvider;
   pois: PoiProvider;
   zones: ZoneProvider;
+  /** Seguridad por colonia. Sin uno, las cartas salen sin ese dato. */
+  safety?: SafetyProvider;
   /** Verificador a usar. Sin uno, las reglas locales de duplicados y sospechosos. */
   verifier?: Verifier;
   now?: () => number;
@@ -248,8 +251,8 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
         );
         continue;
       }
-      cards.push(
-        buildCard({
+      cards.push({
+        ...buildCard({
           source: item,
           anchors,
           criteria,
@@ -258,7 +261,8 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
           median: medianFor(item.listing, uniqueListings),
           mapLooksGold: inMultiPolygon(item.listing, zones.gold),
         }),
-      );
+        safety: deps.safety?.at({ lat: item.listing.lat, lng: item.listing.lng }) ?? null,
+      });
     }
     cards.sort((a, b) => a.match - b.match);
     for (const [i, card] of cards.entries()) {

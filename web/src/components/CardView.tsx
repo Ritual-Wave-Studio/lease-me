@@ -124,7 +124,25 @@ function Summary({ card, allCards, anchors, lang }: { card: Card; allCards: Card
           hint={card.entryCost.estimated ? t(lang, "estimated") : undefined}
         />
         <Stat label={t(lang, "part_nearby")} value={t(lang, "nearby_count", { n: nearby })} hint={t(lang, "nearby_hint")} />
+        {card.safety ? (
+          <Stat
+            label={t(lang, "safety")}
+            value={t(lang, `safety_${card.safety.level}`)}
+            hint={t(lang, "safety_hint", {
+              crimes: card.safety.crimes.toLocaleString(lang === "es" ? "es-MX" : "en-US"),
+              period: card.safety.period,
+              colonia: card.safety.colonia,
+            })}
+          />
+        ) : (
+          <Stat label={t(lang, "safety")} value={t(lang, "safety_none")} hint={t(lang, "safety_none_hint")} />
+        )}
       </div>
+      {card.safety && (
+        <p className="muted small">
+          {t(lang, "safety_source", { types: card.safety.crimeTypes, source: card.safety.source })}
+        </p>
+      )}
       {card.check.status === "suspicious" && (
         <div className="notice notice--error">
           <strong>{t(lang, "suspicious")}</strong>

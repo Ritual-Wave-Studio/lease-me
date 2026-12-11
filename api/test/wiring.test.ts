@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authConfig, geoProviders, listingAgents, mcpConfig, poiProvider } from "../src/wiring";
+import { authConfig, geoProviders, listingAgents, mcpConfig, poiProvider, safetyProvider } from "../src/wiring";
 
 describe("listingAgents", () => {
   it("sin datos de Jacobs usa el catálogo de muestra y el verificador local", () => {
@@ -79,5 +79,15 @@ describe("poiProvider", () => {
 
   it("POIS=none apaga los lugares", () => {
     expect(poiProvider({ POIS: "none", MAPBOX_TOKEN: "pk.x" }).label).toMatch(/sin servicio/);
+  });
+});
+
+describe("safetyProvider", () => {
+  it("por omisión usa los datos de la Fiscalía incluidos en el repo", () => {
+    expect(safetyProvider({})?.label).toMatch(/Fiscalía/);
+  });
+
+  it("SAFETY=none lo apaga", () => {
+    expect(safetyProvider({ SAFETY: "none" })).toBeUndefined();
   });
 });
