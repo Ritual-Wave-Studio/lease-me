@@ -33,6 +33,12 @@ describe("listingAgents", () => {
     expect(listingAgents(base).source.label).toMatch(/por dirección/);
     expect(listingAgents({ ...base, GEOCODER: "none" }).source.label).not.toMatch(/por dirección/);
   });
+  it("con Jacobs reutiliza búsquedas por 3 días; LISTINGS_CACHE_DAYS lo cambia y 0 lo apaga", () => {
+    const base = { JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t" };
+    expect(listingAgents(base).source.label).toMatch(/caché de 3 días/);
+    expect(listingAgents({ ...base, LISTINGS_CACHE_DAYS: "1" }).source.label).toMatch(/caché de 1 día\b/);
+    expect(listingAgents({ ...base, LISTINGS_CACHE_DAYS: "0" }).source.label).not.toMatch(/caché/);
+  });
 });
 
 describe("mcpConfig", () => {

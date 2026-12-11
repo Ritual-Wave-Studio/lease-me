@@ -1,5 +1,6 @@
 import { crearClienteJacobs } from "../agents/src/jacobs.ts";
 import type { GastoDiario } from "../mcp/src/servicio.ts";
+import { cachedJacobs, memoryCache } from "./adapters/cachedJacobs";
 import { catalogSource } from "./adapters/catalogSource";
 import { circleZones } from "./adapters/circleZones";
 import { estimateRoutes } from "./adapters/estimateRoutes";
@@ -26,7 +27,13 @@ export function listingAgents(env: Env): { source: ListingSource; verifier?: Ver
   if (!env.JACOBS_MCP_URL || !env.JACOBS_MCP_TOKEN) {
     return { source: catalog, timeoutMs: timeout > 0 ? timeout : 120_000 };
   }
-  const jacobs = crearClienteJacobs({ url: env.JACOBS_MCP_URL, token: env.JACOBS_MCP_TOKEN });
+  const client = crearClienteJacobs({ url: env.JACOBS_MCP_URL, token: env.JACOBS_MCP_TOKEN });
+  // Una búsqueda de colonia y portal se paga una vez y se reutiliza mientras siga vigente (3 días por omisión).
+  const days = env.LISTINGS_CACHE_DAYS === undefined ? 3 : Number(env.LISTINGS_CACHE_DAYS);
+  const cached = days > 0;
+  const jacobs = cached
+    ? cachedJacobs(client, { cache: memoryCache(), ttlMs: days * 86_400_000, log: (m) => console.warn(m) })
+    : client;
   const agents = jacobsAgents({
     jacobs,
     // Toda la CDMX, con las del catálogo primero; 10 por misión, mitad dorada y mitad azul.
@@ -36,7 +43,10 @@ export function listingAgents(env: Env): { source: ListingSource; verifier?: Ver
     ...(env.GEOCODER === "none" ? {} : { geocoder: nominatimGeocoder() }),
   });
   // Leer portales en vivo tarda (Lamudi llega a 40 s por consulta) y una misión revisa hasta 60 anuncios.
-  return { ...agents, timeoutMs: timeout > 0 ? timeout : 480_000 };
+  const source = cached
+    ? { ...agents.source, label: `${agents.source.label}; caché de ${days} ${days === 1 ? "día" : "días"}` }
+    : agents.source;
+  return { ...agents, source, timeoutMs: timeout > 0 ? timeout : 480_000 };
 }
 
 /** Conector MCP: solo con LEASEME_MCP_TOKENS (separados por coma). Tope diario en LEASEME_TOPE_DIARIO_USD, 25 por omisión. */

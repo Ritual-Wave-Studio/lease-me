@@ -78,6 +78,7 @@ Variables de entorno de la API:
 | `JACOBS_MCP_URL`, `JACOBS_MCP_TOKEN` | Con las dos, los anuncios salen del investigador y no del catálogo de muestra. Se buscan hasta 10 colonias por misión, mitad en la zona dorada y mitad en la azul, de las colonias pobladas de toda la CDMX (las de más rentas primero). Se descartan los anuncios que dicen ser de otro estado. Lamudi y Trovit solo se consultan si los otros portales traen menos de 10 anuncios, y la página de un anuncio se lee solo si quedó dentro de tu tiempo máximo. |
 | `GEOCODER` | Con `none` no ubica por dirección: todo anuncio real queda cerca del centro de su colonia. |
 | `LISTINGS_FACEBOOK` | Con `1` suma Facebook Marketplace como quinta fuente. |
+| `LISTINGS_CACHE_DAYS` | Días que se reutiliza una búsqueda de colonia y portal, o la lectura de un anuncio, para cualquier usuario. Por omisión 3; `0` lo apaga. Hoy el caché vive en memoria y un redespliegue lo vacía. |
 | `MISSION_TIMEOUT_MS` | Plazo de la misión. Por omisión 120000 con la muestra y 480000 con el investigador. |
 | `LEASEME_MCP_TOKENS` | Tokens del conector MCP, separados por coma. Con al menos uno se monta `/mcp` (ver `api/mcp/README.md`); sin ninguno la ruta no existe. |
 | `LEASEME_TOPE_DIARIO_USD` | Tope de gasto diario del conector MCP: cada misión lanzada desde ahí aparta 0.50 USD. Por omisión 25. Se cuenta en memoria y en hora de CDMX. |

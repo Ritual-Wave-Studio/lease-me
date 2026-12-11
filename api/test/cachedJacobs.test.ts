@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+import type { BuscarAnunciosIn } from "../agents/src/contrato-jacobs.ts";
+import type { ClienteJacobs } from "../agents/src/jacobs.ts";
+import { cachedJacobs, memoryCache } from "../src/adapters/cachedJacobs";
+
+const DAY = 24 * 60 * 60 * 1000;
+
+function fakeJacobs(opts: { fail?: boolean; parcial?: boolean } = {}) {
+  const calls = { buscar: 0, leer: 0, senales: 0 };
+  const jacobs: ClienteJacobs = {
+    buscarAnuncios: async (i) => {
+      calls.buscar += 1;
+      if (opts.fail) return { error: { codigo: "proveedor", motivo: "caído", costo_usd: 0 } };
+      return {
+        anuncios: [],
+        parcial: opts.parcial ?? false,
+        citas_descartadas: 0,
+        provider_status: {},
+        costo_usd: 0.01,
+        url_listado: `https://example.com/${i.colonia}/${i.portal}/${i.filtros.max_price}`,
+      };
+    },
+    leerAnuncio: async (i) => {
+      calls.leer += 1;
+      return { anuncio: { url: i.url }, parcial: false, citas_descartadas: 0, provider_status: {}, costo_usd: 0.01 } as never;
+    },
+    senalesDeRiesgo: async () => {
+      calls.senales += 1;
+      return { senales: [], provider_status: {}, costo_usd: 0.01 };
+    },
+  };
+  return { jacobs, calls };
+}
+
+const query = (over: Partial<BuscarAnunciosIn> = {}): BuscarAnunciosIn => ({
+  colonia: "Roma Norte",
+  alcaldia: "Cuauhtémoc",
+  portal: "inmuebles24",
+  filtros: { max_price: 27000, beds: 2, baths: 1, min_m2: 50 },
+  ...over,
+});
+
+describe("cachedJacobs", () => {
+  it("una búsqueda repetida dentro de la vigencia no vuelve a pagar y cuesta 0", async () => {
+    const { jacobs, calls } = fakeJacobs();
+    let now = 0;
+    const c = cachedJacobs(jacobs, { cache: memoryCache(), ttlMs: 3 * DAY, now: () => now });
+    await c.buscarAnuncios(query());
+    now = 2 * DAY;
+    const again = await c.buscarAnuncios(query());
+    expect(calls.buscar).toBe(1);
+    expect("error" in again ? null : again.costo_usd).toBe(0);
+  });
+
+  it("pasada la vigencia vuelve a buscar", async () => {
+    const { jacobs, calls } = fakeJacobs();
+    let now = 0;
+    const c = cachedJacobs(jacobs, { cache: memoryCache(), ttlMs: 3 * DAY, now: () => now });
+    await c.buscarAnuncios(query());
+    now = 3 * DAY + 1;
+    await c.buscarAnuncios(query());
+    expect(calls.buscar).toBe(2);
+  });
+
+  it("presupuestos parecidos comparten la búsqueda: el tope se redondea hacia arriba a miles de 10", async () => {
+    const { jacobs, calls } = fakeJacobs();
+    const c = cachedJacobs(jacobs, { cache: memoryCache(), ttlMs: DAY });
+    const first = await c.buscarAnuncios(query({ filtros: { max_price: 27000, beds: 2, baths: 1, min_m2: 50 } }));
+    await c.buscarAnuncios(query({ filtros: { max_price: 29500, beds: 2, baths: 1, min_m2: 60 } }));
+    expect(calls.buscar).toBe(1);
+    expect("error" in first ? null : first.url_listado).toContain("/30000");
+    await c.buscarAnuncios(query({ filtros: { max_price: 31000, beds: 2, baths: 1, min_m2: 50 } }));
+    await c.buscarAnuncios(query({ portal: "pincali" }));
+    await c.buscarAnuncios(query({ colonia: "Condesa" }));
+    expect(calls.buscar).toBe(4);
+  });
+
+  it("no guarda errores ni respuestas parciales", async () => {
+    for (const opts of [{ fail: true }, { parcial: true }]) {
+      const { jacobs, calls } = fakeJacobs(opts);
+      const c = cachedJacobs(jacobs, { cache: memoryCache(), ttlMs: DAY });
+      await c.buscarAnuncios(query());
+      await c.buscarAnuncios(query());
+      expect(calls.buscar).toBe(2);
+    }
+  });
+
+  it("la lectura de un anuncio se guarda por URL", async () => {
+    const { jacobs, calls } = fakeJacobs();
+    const c = cachedJacobs(jacobs, { cache: memoryCache(), ttlMs: DAY });
+    await c.leerAnuncio({ url: "https://example.com/a", portal: "inmuebles24" });
+    await c.leerAnuncio({ url: "https://example.com/a", portal: "inmuebles24" });
+    await c.leerAnuncio({ url: "https://example.com/b", portal: "inmuebles24" });
+    expect(calls.leer).toBe(2);
+  });
+
+  it("si el almacén falla, se pregunta al investigador como si no hubiera caché", async () => {
+    const { jacobs, calls } = fakeJacobs();
+    const broken = {
+      get: async () => {
+        throw new Error("sin red");
+      },
+      set: async () => {
+        throw new Error("sin red");
+      },
+    };
+    const c = cachedJacobs(jacobs, { cache: broken, ttlMs: DAY });
+    const out = await c.buscarAnuncios(query());
+    expect("error" in out).toBe(false);
+    expect(calls.buscar).toBe(1);
+  });
+});
