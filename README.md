@@ -58,6 +58,8 @@ Variables de entorno de la API:
 | `GEOCODER` | Con `none` no ubica por dirección: todo anuncio real queda cerca del centro de su colonia. |
 | `LISTINGS_FACEBOOK` | Con `1` suma Facebook Marketplace como quinta fuente. |
 | `MISSION_TIMEOUT_MS` | Plazo de la misión. Por omisión 120000 con la muestra y 300000 con el investigador. |
+| `LEASEME_MCP_TOKENS` | Tokens del conector MCP en `/mcp`, separados por coma. Sin tokens no se monta. |
+| `LEASEME_TOPE_DIARIO_USD` | Tope de gasto diario de las misiones lanzadas por el conector (0.5 USD cada una). Por omisión 10. |
 
 En Railway: `npm run start -w api`.
 

@@ -3,7 +3,12 @@ import type { OutgoingHttpHeaders } from "node:http";
 import cors from "@fastify/cors";
 import type { MissionEvent } from "@leaseme/shared";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
+import { crearServidorMcp } from "../../mcp/src/servidor.ts";
+import { montarMcp } from "../../mcp/src/montar.ts";
+import { gastoDiario } from "../mcp/gasto";
+import { servicioMision } from "../mcp/servicio";
 import { runMission, type MissionDeps } from "../mission/runner";
+import type { MissionRecord } from "../ports";
 import { InvalidRequest, parseAnchors, parseBody, parseCriteria, parseMinutes } from "./validate";
 
 export interface AppDeps extends MissionDeps {
@@ -14,6 +19,8 @@ export interface AppDeps extends MissionDeps {
   /** En /replay, la espera más larga entre dos eventos. */
   replayMaxGapMs?: number;
   logger?: boolean;
+  /** Conector MCP en /mcp. Sin tokens no se monta. */
+  mcp?: { tokens: string[]; topeDiarioUsd: number };
 }
 
 const HEARTBEAT_MS = 15_000;
@@ -56,28 +63,43 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   // Un reintento con la misma llave (cabecera Idempotency-Key) devuelve la misión ya lanzada.
   const launched = new Map<string, string>();
 
+  // Anclas y ficha de cada misión, para poder repetirla. Solo las más recientes.
+  const records = new Map<string, MissionRecord>();
+
+  /** Arranca una misión. Devuelve null si ya hay demasiadas en curso. */
+  function launch(anchors: MissionRecord["anchors"], criteria: MissionRecord["criteria"]) {
+    if (store.running() >= maxRunning) return null;
+    const record: MissionRecord = { missionId: randomUUID(), anchors, criteria };
+    store.create(record);
+    records.set(record.missionId, record);
+    if (records.size > 500) records.delete(records.keys().next().value!);
+    void runMission(missionDeps, record); // nunca lanza: los fallos terminan como evento de error
+    return { missionId: record.missionId };
+  }
+
   app.post("/missions", async (request, reply) => {
     const header = request.headers["idempotency-key"];
     const key = typeof header === "string" && header.length > 0 && header.length <= 100 ? header : null;
     const known = key ? launched.get(key) : undefined;
     if (known && store.has(known)) return { missionId: known };
     const body = parseBody(request.body);
-    const record = {
-      missionId: randomUUID(),
-      anchors: parseAnchors(body.anchors),
-      criteria: parseCriteria(body.criteria),
-    };
-    if (store.running() >= maxRunning) {
+    const started = launch(parseAnchors(body.anchors), parseCriteria(body.criteria));
+    if (!started) {
       return reply.code(429).send({ error: "Hay demasiadas misiones en curso. Intenta en un momento." });
     }
-    store.create(record);
     if (key) {
-      launched.set(key, record.missionId);
+      launched.set(key, started.missionId);
       if (launched.size > 500) launched.delete(launched.keys().next().value!);
     }
-    void runMission(missionDeps, record); // nunca lanza: los fallos terminan como evento de error
-    return { missionId: record.missionId };
+    return started;
   });
+
+  const tokens = (deps.mcp?.tokens ?? []).filter((t) => t.length > 0);
+  if (deps.mcp && tokens.length > 0) {
+    const gasto = gastoDiario(deps.mcp.topeDiarioUsd);
+    const servicio = servicioMision(store, launch, (id) => records.get(id), gasto);
+    montarMcp(app, crearServidorMcp(servicio, gasto), { tokens });
+  }
 
   app.get("/missions/:id", async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
     const result = store.result(request.params.id);
