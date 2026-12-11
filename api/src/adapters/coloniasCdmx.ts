@@ -47,14 +47,21 @@ function center(g: number[][][][]): { lat: number; lng: number } {
 /**
  * Colonias pobladas de la CDMX, cada una con prioridad = habitantes. Las de `known`
  * (las del catálogo, con mercado de rentas conocido) llevan su nombre con acentos y van primero.
+ * Con skipHigh no entran las de incidencia alta.
  */
-export function coloniasCdmx(data: SafetyData, known: Colonia[]): Colonia[] {
+export function coloniasCdmx(data: SafetyData, known: Colonia[], opts: { skipHigh?: boolean } = {}): Colonia[] {
   const knownBy = new Map(known.map((c) => [`${plain(c.name)}|${plain(c.alcaldia)}`, c]));
   const out: Colonia[] = [];
   const matched = new Set<Colonia>();
   for (const c of data.colonias) {
     if (c.p < MIN_POPULATION || c.g.length === 0) continue;
     const alcaldia = ALCALDIAS[c.a.toUpperCase()] ?? titleCase(c.a);
+    if (opts.skipHigh && c.l === "alta") {
+      // Tampoco entra como conocida: queda marcada para no agregarla al final.
+      const skipped = knownBy.get(`${plain(c.c)}|${plain(alcaldia)}`);
+      if (skipped) matched.add(skipped);
+      continue;
+    }
     // Una colonia conocida toma el lugar de un solo polígono, aunque el archivo repita el nombre.
     const found = knownBy.get(`${plain(c.c)}|${plain(alcaldia)}`);
     const match = found && !matched.has(found) ? found : undefined;

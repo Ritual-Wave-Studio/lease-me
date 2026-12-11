@@ -160,7 +160,7 @@ export const es = {
   safety_baja: "Baja incidencia",
   safety_media: "Incidencia media",
   safety_alta: "Alta incidencia",
-  safety_hint: "{crimes} delitos en {period} · {colonia}",
+  safety_hint: "{crimes} delitos violentos en {period} · {colonia}",
   safety_none: "Sin datos",
   safety_none_hint: "no ubiqué la colonia en los datos de la Fiscalía",
   safety_source: "Seguridad: {types}, por habitante, contra el resto de la ciudad. Fuente: {source}.",

@@ -5,9 +5,12 @@ def plain(text):
     return ''.join(ch for ch in unicodedata.normalize('NFD', text) if unicodedata.category(ch) != 'Mn')
 
 def street(d):
+    # Solo delitos violentos contra personas: los robos sin violencia y a negocios inflan la tasa
+    # en zonas de comercio y gente de paso aunque vivir ahí no sea más riesgoso.
     d=plain(d.upper())
-    if 'VIOLENCIA FAMILIAR' in d: return False
-    return any(k in d for k in ['ROBO','ASALTO','LESIONES','HOMICIDIO','FEMINICIDIO','AMENAZAS','GOLPES','VIOLACION','ABUSO SEXUAL','ACOSO','ESTUPRO','SECUESTRO','EXTORSION'])
+    if 'CULPOS' in d or 'VIOLENCIA FAMILIAR' in d: return False
+    if 'CON VIOLENCIA' in d and 'NEGOCIO' not in d: return True
+    return any(k in d for k in ['HOMICIDIO','FEMINICIDIO','LESIONES INTENCIONALES','VIOLACION','ABUSO SEXUAL','SECUESTRO'])
 mx=(0,0)
 files=glob.glob(os.path.join(src,'data','*','*.json'))
 agg={}
@@ -31,8 +34,9 @@ for (alc,col),rows in agg.items():
     p=(pop.get(f'{alc}||{col}') or {}).get('population') or 0
     out[(alc,col)]=(n,p)
 rates=sorted(n/p*10000 for n,p in out.values() if p>=500)
-t1=rates[len(rates)//3]; t2=rates[2*len(rates)//3]
-print('terciles',round(t1,1),round(t2,1),len(rates),file=sys.stderr)
+# baja: la mitad más tranquila; alta: el 10 % más violento de la ciudad.
+t1=rates[len(rates)//2]; t2=rates[int(len(rates)*0.9)]
+print('cortes p50 p90',round(t1,1),round(t2,1),len(rates),file=sys.stderr)
 geo=json.load(open(os.path.join(src,'colonias_geo.json')))
 feats=[]
 miss=0
@@ -49,5 +53,5 @@ for f in geo['features']:
     feats.append({'c':k[1],'a':k[0],'n':n,'p':p,'r':None if rate is None else round(rate,1),'l':level,'g':polys})
 print('features',len(feats),'sin datos',miss,file=sys.stderr)
 json.dump({'fuente':'Carpetas de investigación FGJ CDMX (datos.cdmx.gob.mx), agregadas por colonia en github.com/jjsantos01/delitos-colonias; población IECM 2022',
- 'periodo':[f'{a}-T{b}' for a,b in sorted(quarters)],'delitos':'robos, lesiones, homicidios, amenazas, delitos sexuales, secuestro y extorsión (sin violencia familiar)',
+ 'periodo':[f'{a}-T{b}' for a,b in sorted(quarters)],'delitos':'delitos violentos contra personas: robos con violencia (sin negocios), homicidios, lesiones intencionales, violación, abuso sexual y secuestro',
  'cortes':{'media':round(t1,1),'alta':round(t2,1)},'colonias':feats},open(sys.argv[2],'w'),ensure_ascii=False,separators=(',',':'))

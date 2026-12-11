@@ -162,7 +162,7 @@ export const en: Record<TextKey, string> = {
   safety_baja: "Low incidence",
   safety_media: "Medium incidence",
   safety_alta: "High incidence",
-  safety_hint: "{crimes} crimes in {period} · {colonia}",
+  safety_hint: "{crimes} violent crimes in {period} · {colonia}",
   safety_none: "No data",
   safety_none_hint: "this neighborhood is not in the prosecutor's data",
   safety_source: "Safety: {types}, per resident, compared with the rest of the city. Source: {source}.",

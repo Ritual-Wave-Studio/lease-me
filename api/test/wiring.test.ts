@@ -16,8 +16,16 @@ describe("listingAgents", () => {
     expect(w.timeoutMs).toBe(480_000);
     expect(w.source.colonias().length).toBeGreaterThan(1000);
     expect(w.source.maxColonias).toBe(10);
-    const names = w.source.colonias().map((c) => c.name);
+    const all = listingAgents({ JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t", HIGH_CRIME: "1" });
+    const names = all.source.colonias().map((c) => c.name);
     for (const c of listingAgents({}).source.colonias()) expect(names).toContain(c.name);
+  });
+
+  it("con Jacobs no busca en colonias de incidencia alta, salvo HIGH_CRIME=1", () => {
+    const base = { JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t" };
+    const sin = listingAgents(base).source.colonias().length;
+    const con = listingAgents({ ...base, HIGH_CRIME: "1" }).source.colonias().length;
+    expect(con).toBeGreaterThan(sin + 100);
   });
 
   it("con solo la URL o solo el token se queda en la muestra", () => {

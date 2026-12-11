@@ -37,7 +37,8 @@ export function listingAgents(env: Env): { source: ListingSource; verifier?: Ver
   const agents = jacobsAgents({
     jacobs,
     // Toda la CDMX, con las del catálogo primero; 10 por misión, mitad dorada y mitad azul.
-    colonias: coloniasCdmx(loadSafety(), catalog.colonias()),
+    // Sin HIGH_CRIME=1 se saltan las colonias de incidencia alta: menos búsquedas que pagar.
+    colonias: coloniasCdmx(loadSafety(), catalog.colonias(), { skipHigh: env.HIGH_CRIME !== "1" }),
     maxColonias: 10,
     facebook: env.LISTINGS_FACEBOOK === "1",
     ...(env.GEOCODER === "none" ? {} : { geocoder: nominatimGeocoder() }),

@@ -60,4 +60,14 @@ describe("coloniasCdmx", () => {
   it("con el archivo real da más de mil colonias de la CDMX", () => {
     expect(coloniasCdmx(loadSafety(), []).length).toBeGreaterThan(1000);
   });
+
+  it("con skipHigh deja fuera las colonias de incidencia alta, también las conocidas", () => {
+    const withHigh: SafetyData = {
+      ...data,
+      colonias: [...data.colonias, { c: "Movida", a: "CUAUHTEMOC", n: 900, p: 6000, r: 150, l: "alta", g: [square(-99.13, 19.43)] }],
+    };
+    const known = [{ name: "Movida", alcaldia: "Cuauhtémoc", lat: 19.43, lng: -99.13 }];
+    expect(coloniasCdmx(withHigh, known).map((c) => c.name)).toContain("Movida");
+    expect(coloniasCdmx(withHigh, known, { skipHigh: true }).map((c) => c.name)).not.toContain("Movida");
+  });
 });

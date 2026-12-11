@@ -67,7 +67,7 @@ describe("CardView", () => {
     const panel = show(c);
     const stat = within(panel).getByRole("group", { name: "Seguridad" });
     expect(stat).toHaveTextContent("Alta");
-    expect(stat).toHaveTextContent("1,380 delitos en 2024");
+    expect(stat).toHaveTextContent("1,380 delitos violentos en 2024");
     expect(stat).toHaveTextContent("Roma Norte");
     expect(within(panel).getByText(/Fiscalía CDMX/)).toBeInTheDocument();
   });
