@@ -9,6 +9,12 @@ export interface Place {
 export type PlaceSearch = (query: string) => Promise<Place[]>;
 
 const CDMX = "-99.1332,19.4326";
+/** Rectángulo que contiene a la CDMX; deja pasar orillas del Edomex, que se quitan por la dirección. */
+const CDMX_BBOX = [-99.365, 19.048, -98.94, 19.593] as const;
+const plain = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const inCdmx = (lat: number, lng: number, address: string) =>
+  lng >= CDMX_BBOX[0] && lat >= CDMX_BBOX[1] && lng <= CDMX_BBOX[2] && lat <= CDMX_BBOX[3] &&
+  /ciudad de mexico|cdmx/.test(plain(address));
 
 interface Feature {
   geometry?: { coordinates?: [number, number] } | null;
@@ -26,7 +32,9 @@ export function createPlaceSearch(token: string | undefined, doFetch: typeof fet
     url.searchParams.set("language", "es");
     url.searchParams.set("country", "mx");
     url.searchParams.set("proximity", CDMX);
-    url.searchParams.set("limit", "5");
+    url.searchParams.set("bbox", CDMX_BBOX.join(","));
+    // Se piden 10 porque lo que cae fuera de la CDMX se descarta; se muestran hasta 5.
+    url.searchParams.set("limit", "10");
     url.searchParams.set("access_token", token);
     let res: Response;
     try {
@@ -40,7 +48,10 @@ export function createPlaceSearch(token: string | undefined, doFetch: typeof fet
       const c = f.geometry?.coordinates;
       if (!c || !Number.isFinite(c[0]) || !Number.isFinite(c[1])) return [];
       const name = f.properties?.name ?? "";
-      return [{ name, address: f.properties?.full_address ?? f.properties?.place_formatted ?? "", lat: c[1], lng: c[0] }];
-    });
+      const address = f.properties?.full_address ?? f.properties?.place_formatted ?? "";
+      // Por ahora la app solo busca en la CDMX.
+      if (!inCdmx(c[1], c[0], address)) return [];
+      return [{ name, address, lat: c[1], lng: c[0] }];
+    }).slice(0, 5);
   };
 }

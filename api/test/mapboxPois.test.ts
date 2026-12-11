@@ -41,6 +41,13 @@ describe("mapboxPois", () => {
     expect(url.searchParams.get("bbox")).toBeTruthy();
   });
 
+  it("con categories solo pide esas (una consulta por punto para transporte)", async () => {
+    const fetchFn = fakeFetch({ public_transportation_station: [feature("Metro Tres", 600)] });
+    const [pois] = await mapboxPois({ token: "pk.test", fetch: fetchFn, categories: ["transit"], ...noWait }).near([home]);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(pois.map((p) => p.category)).toEqual(["transit"]);
+  });
+
   it("deja fuera lo que queda a más de 1.2 km y a lo más 3 por categoría", async () => {
     const fetchFn = fakeFetch({
       restaurant: [feature("A", 100), feature("B", 150), feature("C", 160), feature("D", 170)],

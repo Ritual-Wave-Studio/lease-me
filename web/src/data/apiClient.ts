@@ -1,4 +1,4 @@
-import type { MissionEvent, MissionResult, Zones } from "@leaseme/shared";
+import type { Card, MissionEvent, MissionResult, Zones } from "@leaseme/shared";
 import type { MissionClient, MissionStream } from "./missionClient";
 
 const TIMEOUT_MS = 30_000;
@@ -28,7 +28,20 @@ async function request<T>(url: string, body?: unknown, token?: TokenSource): Pro
     const timedOut = error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError");
     throw new Error(timedOut ? "La API no respondió a tiempo" : "No se pudo conectar con la API");
   }
-  if (!res.ok) throw new Error(`La API respondió ${res.status}`);
+  if (!res.ok) {
+    // Si la API explica por qué rechaza la petición (por ejemplo, el tope del día), el error lleva su mensaje.
+    let message = `La API respondió ${res.status}`;
+    if (res.status < 500) {
+      try {
+        const body = (await res.json()) as { error?: unknown };
+        if (typeof body?.error === "string" && body.error) message = body.error;
+      } catch {
+        // Sin cuerpo legible, se queda el mensaje con el código.
+      }
+    }
+    throw Object.assign(new Error(message), { status: res.status });
+  }
+  if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
 
@@ -51,6 +64,15 @@ export function createApiClient(baseUrl: string, token?: TokenSource): MissionCl
     startMission: (anchors, criteria) =>
       request<{ missionId: string }>(`${base}/missions`, { anchors, criteria }, token),
     getResult: (missionId) => request<MissionResult>(`${base}/missions/${missionId}`),
+    getCardDetail: async (missionId, cardId) =>
+      (
+        await request<{ card: Card }>(
+          `${base}/missions/${encodeURIComponent(missionId)}/cards/${encodeURIComponent(cardId)}/detail`,
+          {},
+          token,
+        )
+      ).card,
+    markRented: (listingId) => request<void>(`${base}/listings/${encodeURIComponent(listingId)}/rented`, {}, token),
 
     streamEvents(missionId, onEvent, onError, opts): MissionStream {
       const source = new EventSource(

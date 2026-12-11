@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authConfig, geoProviders, listingAgents, mcpConfig, poiProvider, safetyProvider } from "../src/wiring";
+import { authConfig, limitsConfig, geoProviders, listingAgents, mcpConfig, poiProvider, safetyProvider } from "../src/wiring";
 
 describe("listingAgents", () => {
   it("sin datos de Jacobs usa el catálogo de muestra y el verificador local", () => {
@@ -20,6 +20,46 @@ describe("listingAgents", () => {
     for (const c of listingAgents({}).source.colonias()) expect(names).toContain(c.name);
   });
 
+  it("las lecturas de anuncio duran 21 días; LISTINGS_READ_DAYS lo cambia", () => {
+    const base = { JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t" };
+    expect(listingAgents(base).source.label).toMatch(/lecturas 21 días/);
+    expect(listingAgents({ ...base, LISTINGS_READ_DAYS: "30" }).source.label).toMatch(/lecturas 30 días/);
+  });
+
+  it("con SUPABASE_URL y SUPABASE_SERVICE_KEY el caché vive en Supabase; si no, en memoria", () => {
+    const base = { JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t" };
+    expect(listingAgents(base).source.label).toMatch(/en memoria/);
+    const persisted = listingAgents({ ...base, SUPABASE_URL: "https://x.supabase.co", SUPABASE_SERVICE_KEY: "sk" });
+    expect(persisted.source.label).toMatch(/caché de 4 días en Supabase/);
+  });
+
+  it("con Jacobs guarda cada anuncio en el archivo por colonia; con la muestra no", () => {
+    expect(listingAgents({}).archive).toBeUndefined();
+    expect(listingAgents({ JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t" }).archive).toBeDefined();
+  });
+
+  it("siempre hay dónde marcar anuncios rentados, también con la muestra", async () => {
+    const r = listingAgents({}).rented!;
+    await r.mark("x");
+    expect([...(await r.among(["x", "y"]))]).toEqual(["x"]);
+    expect(listingAgents({ JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t" }).rented).toBeDefined();
+  });
+
+  it("con Jacobs lee la página de cada anuncio al abrir la carta, salvo DETAILS=mission", () => {
+    const base = { JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t" };
+    const w = listingAgents(base);
+    expect(w.detailsOnDemand).toBe(true);
+    expect(w.details).toBeDefined();
+    expect(listingAgents({ ...base, DETAILS: "mission" }).detailsOnDemand).toBe(false);
+    expect(listingAgents({}).detailsOnDemand).toBeFalsy();
+  });
+  it("con Jacobs busca en todas las colonias; con AVOID_HIGH_CRIME=1 salta las de incidencia alta", () => {
+    const base = { JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t" };
+    const todas = listingAgents(base).source.colonias().length;
+    const sin = listingAgents({ ...base, AVOID_HIGH_CRIME: "1" }).source.colonias().length;
+    expect(todas).toBeGreaterThan(sin + 100);
+  });
+
   it("con solo la URL o solo el token se queda en la muestra", () => {
     expect(listingAgents({ JACOBS_MCP_URL: "https://example.com/mcp" }).source.label).toMatch(/muestra/i);
     expect(listingAgents({ JACOBS_MCP_TOKEN: "t" }).source.label).toMatch(/muestra/i);
@@ -32,6 +72,18 @@ describe("listingAgents", () => {
     const base = { JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t" };
     expect(listingAgents(base).source.label).toMatch(/por dirección/);
     expect(listingAgents({ ...base, GEOCODER: "none" }).source.label).not.toMatch(/por dirección/);
+  });
+  it("con Jacobs reutiliza búsquedas por 4 días; LISTINGS_CACHE_DAYS lo cambia y 0 lo apaga", () => {
+    const base = { JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t" };
+    expect(listingAgents(base).source.label).toMatch(/caché de 4 días/);
+    expect(listingAgents({ ...base, LISTINGS_CACHE_DAYS: "1" }).source.label).toMatch(/caché de 1 día\b/);
+    expect(listingAgents({ ...base, LISTINGS_CACHE_DAYS: "0" }).source.label).not.toMatch(/caché/);
+    // Una variable vacía o mal escrita no apaga el caché: se queda en 4 días.
+    expect(listingAgents({ ...base, LISTINGS_CACHE_DAYS: "" }).source.label).toMatch(/caché de 4 días/);
+    expect(listingAgents({ ...base, LISTINGS_CACHE_DAYS: "abc" }).source.label).toMatch(/caché de 4 días/);
+    // Con caché la misión sabe qué colonias ya están guardadas; sin él, no.
+    expect(listingAgents(base).source.cachedAmong).toBeDefined();
+    expect(listingAgents({ ...base, LISTINGS_CACHE_DAYS: "0" }).source.cachedAmong).toBeUndefined();
   });
 });
 
@@ -72,12 +124,17 @@ describe("geoProviders", () => {
 });
 
 describe("poiProvider", () => {
-  it("sin MAPBOX_TOKEN busca lugares en OpenStreetMap", () => {
-    expect(poiProvider({}).label).toMatch(/OpenStreetMap/);
+  it("sin MAPBOX_TOKEN usa el archivo de lugares de Overture, sin costo por consulta", () => {
+    expect(poiProvider({}).label).toMatch(/Overture/);
+    expect(poiProvider({}).label).not.toMatch(/Mapbox/);
   });
 
-  it("con MAPBOX_TOKEN busca lugares en Mapbox", () => {
-    expect(poiProvider({ MAPBOX_TOKEN: "pk.x" }).label).toMatch(/Mapbox/);
+  it("con MAPBOX_TOKEN usa el archivo y Mapbox solo para transporte", () => {
+    expect(poiProvider({ MAPBOX_TOKEN: "pk.x" }).label).toMatch(/Overture.*transporte: Mapbox/);
+  });
+
+  it("POIS=mapbox vuelve a pedir todo a Mapbox", () => {
+    expect(poiProvider({ POIS: "mapbox", MAPBOX_TOKEN: "pk.x" }).label).toBe("Mapbox");
   });
 
   it("POIS=none apaga los lugares", () => {
@@ -92,5 +149,15 @@ describe("safetyProvider", () => {
 
   it("SAFETY=none lo apaga", () => {
     expect(safetyProvider({ SAFETY: "none" })).toBeUndefined();
+  });
+});
+
+describe("limitsConfig", () => {
+  it("por omisión 5 búsquedas por usuario y 50 en total al día; se cambian por variable", () => {
+    expect(limitsConfig({})).toEqual({ perUser: 5, perDay: 50 });
+    expect(limitsConfig({ MISSIONS_PER_USER_DAY: "2", MISSIONS_PER_DAY: "9" })).toEqual({ perUser: 2, perDay: 9 });
+  });
+  it("con 0 en ambas no hay topes", () => {
+    expect(limitsConfig({ MISSIONS_PER_USER_DAY: "0", MISSIONS_PER_DAY: "0" })).toBeUndefined();
   });
 });

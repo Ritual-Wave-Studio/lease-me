@@ -1,4 +1,4 @@
-import type { Anchor, Criteria, MissionEvent, MissionResult, Zones } from "@leaseme/shared";
+import type { Anchor, Card, Criteria, MissionEvent, MissionResult, Zones } from "@leaseme/shared";
 import { createApiClient, type TokenSource } from "./apiClient";
 import { createFixtureClient } from "./fixtureClient";
 
@@ -19,6 +19,10 @@ export interface MissionClient {
     opts?: { replay?: boolean },
   ): MissionStream;
   getResult(missionId: string): Promise<MissionResult>;
+  /** Lee la página del anuncio de una carta y la devuelve completa. Sin él, la carta se queda como llegó. */
+  getCardDetail?(missionId: string, cardId: string): Promise<Card>;
+  /** "Ya se rentó": deja de ofrecerse a todos. */
+  markRented?(listingId: string): Promise<void>;
 }
 
 /** Con VITE_API_URL usa la API; sin ella, la misión grabada de fixtures/. */

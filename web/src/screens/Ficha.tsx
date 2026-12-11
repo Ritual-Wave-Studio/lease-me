@@ -13,6 +13,8 @@ export function Ficha({ client }: { client: MissionClient }) {
   const { anchors, criteria, zones, lang } = state;
   const [launching, setLaunching] = useState(false);
   const [failed, setFailed] = useState(false);
+  /** Aviso del servidor cuando el tope del día no deja lanzar. */
+  const [limitNote, setLimitNote] = useState<string | null>(null);
   const hasZone = zones !== null && (zones.gold !== null || zones.blue !== null);
 
   const number = (key: "maxPrice" | "beds" | "baths" | "minM2", label: TextKey, step = 1) => (
@@ -32,11 +34,13 @@ export function Ficha({ client }: { client: MissionClient }) {
     if (launching) return;
     setLaunching(true);
     setFailed(false);
+    setLimitNote(null);
     try {
       const { missionId } = await client.startMission(anchors, criteria);
       dispatch({ type: "missionStarted", id: missionId });
       dispatch({ type: "go", step: "mision" });
-    } catch {
+    } catch (error) {
+      if ((error as { status?: number }).status === 429 && error instanceof Error) setLimitNote(error.message);
       setFailed(true);
       setLaunching(false);
     }
@@ -78,11 +82,20 @@ export function Ficha({ client }: { client: MissionClient }) {
               />
             ))}
           </div>
+          <label className="row small">
+            <input
+              type="checkbox"
+              checked={criteria.avoidHighCrime ?? false}
+              onChange={(e) => dispatch({ type: "setCriteria", patch: { avoidHighCrime: e.target.checked } })}
+            />
+            <span>{t(lang, "avoid_high_crime")}</span>
+          </label>
+          <p className="muted small">{t(lang, "avoid_high_crime_hint")}</p>
         </div>
         {!hasZone && <p className="notice notice--warn">{t(lang, "zones_needed")}</p>}
         {failed && (
           <p className="notice notice--error" role="alert">
-            {t(lang, "launch_error")}
+            {limitNote ?? t(lang, "launch_error")}
           </p>
         )}
         <div className="row push-down">

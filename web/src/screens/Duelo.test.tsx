@@ -1,5 +1,5 @@
-import { fireEvent, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { initialState } from "../state/store";
 import { anchorsDemo, card, commute, listing } from "../test/cards";
 import { readState, renderWithStore } from "../test/harness";
@@ -46,7 +46,7 @@ describe("Duelo", () => {
     expect(price).toHaveTextContent("$15,000");
     expect(price).toHaveTextContent("$18,000");
     expect(within(price).getByText("$15,000")).toHaveClass("duel__val--win");
-    expect(screen.getByRole("button", { name: /^Sin aval/ })).toHaveTextContent("no dice");
+    expect(screen.getByRole("button", { name: /^Sin aval/ })).toHaveTextContent("revisar en el anuncio");
     expect(screen.queryByRole("button", { name: /^Tráfico/ })).not.toBeInTheDocument();
   });
 
@@ -88,5 +88,34 @@ describe("Duelo", () => {
     expect(screen.getByText(/Ese duelo ya no está disponible/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
     expect(readState().duel).toBeNull();
+  });
+
+  it("al abrir el duelo lee la ficha completa de las dos cartas y compara con lo leído", async () => {
+    const readA = { ...a, listing: { ...a.listing, m2: 90 } };
+    const getCardDetail = vi.fn((_m: string, id: string) => Promise.resolve(id === "a" ? readA : b));
+    renderWithStore(<Duelo client={{ getCardDetail }} />, {
+      step: "cartas",
+      anchors: anchorsDemo,
+      duel: { a: "a", b: "b" },
+      mission: { ...initialState.mission, id: "m1", status: "done", cards: [a, b, c] },
+    });
+    expect(screen.getByText(/Leyendo la ficha completa/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Metros/ })).toHaveTextContent("90"));
+    expect(getCardDetail).toHaveBeenCalledTimes(2);
+    expect(getCardDetail).toHaveBeenCalledWith("m1", "a");
+    expect(getCardDetail).toHaveBeenCalledWith("m1", "b");
+    expect(screen.queryByText(/Leyendo la ficha completa/)).not.toBeInTheDocument();
+  });
+
+  it("si la lectura falla, el duelo sigue con lo que ya traían las cartas", async () => {
+    const getCardDetail = vi.fn().mockRejectedValue(new Error("x"));
+    renderWithStore(<Duelo client={{ getCardDetail }} />, {
+      step: "cartas",
+      anchors: anchorsDemo,
+      duel: { a: "a", b: "b" },
+      mission: { ...initialState.mission, id: "m1", status: "done", cards: [a, b, c] },
+    });
+    await waitFor(() => expect(screen.queryByText(/Leyendo la ficha completa/)).not.toBeInTheDocument());
+    expect(score()).toBe("4.5 – 2.5");
   });
 });

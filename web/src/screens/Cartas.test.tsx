@@ -1,10 +1,10 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Card } from "@leaseme/shared";
 import type { MapViewProps } from "../components/MapView";
 import { initialState } from "../state/store";
 import { anchorsDemo, card, listing } from "../test/cards";
-import { readState, renderWithStore } from "../test/harness";
+import { fakeClient, readState, renderWithStore } from "../test/harness";
 import { Cartas } from "./Cartas";
 
 vi.mock("../components/MapView", () => ({
@@ -157,5 +157,77 @@ describe("Cartas", () => {
     expect(screen.getByText("No acepta mascotas")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Ajustar la ficha" }));
     expect(screen.getByTestId("step")).toHaveTextContent("ficha");
+  });
+
+  it("hojear cartas no lee anuncios; el botón Ver anuncio completo sí, una sola vez", async () => {
+    const detailed = { ...g2, listing: { ...g2.listing, deposit: 777 } };
+    const getCardDetail = vi.fn().mockResolvedValue(detailed);
+    renderWithStore(<Cartas client={fakeClient({ getCardDetail })} />, withCards([g1, g2]));
+    fireEvent.click(screen.getByText("Dorada 71"));
+    fireEvent.click(screen.getByText("Dorada 90"));
+    expect(getCardDetail).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Ver anuncio completo" }));
+    await waitFor(() => expect(readState().mission.cards.find((c) => c.id === "g2")?.listing.deposit).toBe(777));
+    expect(getCardDetail).toHaveBeenCalledWith("m1", "g2");
+    expect(screen.getByRole("button", { name: "Anuncio completo leído" })).toBeDisabled();
+  });
+
+  it("Me gusta también lee el anuncio completo", async () => {
+    const getCardDetail = vi.fn().mockResolvedValue(g2);
+    renderWithStore(<Cartas client={fakeClient({ getCardDetail })} />, withCards([g2]));
+    fireEvent.click(screen.getByRole("button", { name: "Me gusta" }));
+    await waitFor(() => expect(getCardDetail).toHaveBeenCalledWith("m1", "g2"));
+  });
+
+  it("si el detalle falla, la carta se queda como estaba y se puede reintentar", async () => {
+    const getCardDetail = vi.fn().mockRejectedValue(new Error("x"));
+    renderWithStore(<Cartas client={fakeClient({ getCardDetail })} />, withCards([g2]));
+    fireEvent.click(screen.getByRole("button", { name: "Ver anuncio completo" }));
+    await waitFor(() => expect(getCardDetail).toHaveBeenCalled());
+    expect(readState().mission.cards[0]).toEqual(g2);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Ver anuncio completo" })).toBeEnabled());
+  });
+
+  it("Ya se rentó avisa a la API y quita la carta de la mano", async () => {
+    const markRented = vi.fn().mockResolvedValue(undefined);
+    renderWithStore(<Cartas client={fakeClient({ markRented })} />, withCards([g1, g2]));
+    fireEvent.click(screen.getByRole("button", { name: "Ya se rentó" }));
+    expect(markRented).toHaveBeenCalledWith("lg2");
+    expect(readState().dismissed).toContain("g2");
+  });
+
+  it("Buscar otras lanza otra misión sin repetir lo ya visto y pasa a Misión", async () => {
+    const startMission = vi.fn().mockResolvedValue({ missionId: "m2" });
+    renderWithStore(<Cartas client={fakeClient({ startMission })} />, withCards([g1, g2]));
+    fireEvent.click(screen.getByRole("button", { name: "Buscar otras" }));
+    await waitFor(() => expect(readState().step).toBe("mision"));
+    const [, sent] = startMission.mock.calls[0];
+    expect(sent.more).toBe(true);
+    expect(sent.excludeListingIds.sort()).toEqual(["lg1", "lg2"]);
+    expect(readState().mission.id).toBe("m2");
+  });
+
+  it("la liga al anuncio original está a la vista, con el nombre del portal", () => {
+    const fromPortal = { ...g2, listing: { ...g2.listing, source: "inmuebles24", url: "https://www.inmuebles24.com/x" } };
+    renderWithStore(<Cartas />, withCards([fromPortal]));
+    const link = screen.getByRole("link", { name: "Ver en Inmuebles24" });
+    expect(link).toHaveAttribute("href", "https://www.inmuebles24.com/x");
+    expect(link).toHaveAttribute("target", "_blank");
+  });
+
+  it("marca con Nuevo las cartas que salieron al volver a buscar", () => {
+    renderWithStore(<Cartas />, withCards([{ ...g1, isNew: true }, g2]));
+    const gold = screen.getByRole("list", { name: "Zona dorada" });
+    const [first, second] = within(gold).getAllByRole("button");
+    expect([first, second].filter((b) => /Nuevo/.test(b.textContent ?? ""))).toHaveLength(1);
+  });
+
+  it("dice cuántas colonias de la zona exploró la misión", () => {
+    const events = [
+      { missionId: "m1", seq: 1, at: 0, agent: "orchestrator", type: "mission_started", payload: { colonias: ["A"], zoneColonias: 80 } },
+      { missionId: "m1", seq: 2, at: 1, agent: "curator", type: "mission_done", payload: { cards: 2, discarded: 0, colonias: 32 } },
+    ];
+    renderWithStore(<Cartas />, withCards([g1, g2], { mission: { ...initialState.mission, id: "m1", status: "done", cards: [g1, g2], events } }));
+    expect(screen.getByText(/32 de 80 colonias de tu zona exploradas/)).toBeInTheDocument();
   });
 });

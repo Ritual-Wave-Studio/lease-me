@@ -51,6 +51,12 @@ export interface Criteria {
   idealMin: number;
   maxMin: number;
   chips: Record<ChipId, ChipState>;
+  /** No buscar en colonias del 10 % con más delitos violentos. Apagado si no viene. */
+  avoidHighCrime?: boolean;
+  /** "Buscar otras": busca colonias nuevas aunque lo guardado alcance. */
+  more?: boolean;
+  /** Anuncios que el usuario ya vio: no se vuelven a ofrecer. */
+  excludeListingIds?: string[];
 }
 
 export interface Listing {
@@ -152,6 +158,8 @@ export interface Card {
   questions: string[];
   /** Seguridad de la colonia; nulo si no hay datos de esa zona. */
   safety?: Safety | null;
+  /** Apareció al volver a buscar una colonia que ya estaba guardada. */
+  isNew?: boolean;
 }
 
 export interface Zones {
@@ -184,7 +192,7 @@ interface EventBase {
 }
 
 export type MissionEvent =
-  | (EventBase & { type: "mission_started"; payload: { colonias: string[] } })
+  | (EventBase & { type: "mission_started"; payload: { colonias: string[]; zoneColonias?: number } })
   | (EventBase & {
       type: "agent_status";
       payload: { status: "working" | "done"; count: number; note?: string };
@@ -195,5 +203,5 @@ export type MissionEvent =
     })
   | (EventBase & { type: "listing_discarded"; payload: Discarded })
   | (EventBase & { type: "card_ready"; payload: { card: Card } })
-  | (EventBase & { type: "mission_done"; payload: { cards: number; discarded: number } })
+  | (EventBase & { type: "mission_done"; payload: { cards: number; discarded: number; colonias?: number } })
   | (EventBase & { type: "mission_error"; payload: { message: string } });

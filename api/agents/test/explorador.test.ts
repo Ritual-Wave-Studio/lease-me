@@ -29,8 +29,8 @@ const F = { max_price: 40000 };
 test("una llamada por par colonia-portal, con facebook si hay centro", async () => {
   const j = jacobsFalso((i) => ok([anuncio(i.portal, i.portal + i.colonia)]));
   const r = await explorar([COL, { ...COL, nombre: "Condesa" }], { jacobs: j, emitir: () => {}, facebook: true, filtros: F });
-  assert.equal(j.llamadas.length, 10);
-  assert.equal(r.anuncios.length, 10);
+  assert.equal(j.llamadas.length, 12); // 3 portales + Facebook por colonia, y Lamudi y Trovit porque llegaron menos de 10
+  assert.equal(r.anuncios.length, 12);
 });
 
 test("sin facebook o sin centro, facebook se omite y se declara", async () => {
@@ -47,11 +47,11 @@ test("más de 6 colonias se recortan a 6", async () => {
   assert.equal(new Set(j.llamadas.map((l) => l.colonia)).size, 6);
 });
 
-test("plazo por portal: Lamudi 40 s, Pincali 30 s, el resto 25 s", async () => {
+test("plazo por portal: Lamudi 40 s, Pincali y Trovit 30 s, el resto 25 s", async () => {
   const j = jacobsFalso((i) => ok([anuncio(i.portal, i.portal + "1"), anuncio(i.portal, i.portal + "2"), anuncio(i.portal, i.portal + "3")]));
   await explorar([COL], { jacobs: j, emitir: () => {}, facebook: false, filtros: F });
   const plazo = Object.fromEntries(j.llamadas.map((l) => [l.portal, l.plazo_s]));
-  assert.deepEqual(plazo, { inmuebles24: 25, lamudi: 40, vivanuncios: 25, pincali: 30 });
+  assert.deepEqual(plazo, { inmuebles24: 25, lamudi: 40, vivanuncios: 25, pincali: 30, trovit: 30 });
   assert.equal(PLAZO_S.lamudi, 40);
 });
 
@@ -60,7 +60,7 @@ test("eventos: listing_found por anuncio y agent_status con nota por portal", as
   const j = jacobsFalso((i) => i.portal === "pincali" ? { ...ok([]), provider_status: { pincali: { estado: "bloqueado", motivo: "captcha", costo_usd: 0 } } } : ok([anuncio(i.portal, i.portal)]));
   await explorar([COL], { jacobs: j, emitir: (type, payload) => ev.push({ type, payload }), facebook: false, filtros: F });
   const encontrados = ev.filter((e) => e.type === "listing_found");
-  assert.equal(encontrados.length, 4); // 3 portales + Trovit (llegaron menos de 10)
+  assert.equal(encontrados.length, 4); // 2 portales con anuncios + Lamudi y Trovit (llegaron menos de 10)
   assert.deepEqual(encontrados[0].payload, { listingId: "inmuebles24:inmuebles24", source: "inmuebles24", title: "Depto inmuebles24" });
   assert.ok(ev.some((e) => e.type === "agent_status" && /pincali · Roma Norte: bloqueado \(captcha\)/.test(e.payload.note)));
   assert.deepEqual(ev[ev.length - 1], { type: "agent_status", payload: { status: "done", count: 4, note: "4 anuncios de 5 consultas" } });
@@ -94,4 +94,16 @@ test("sin duplicados por portal y sourceId", async () => {
   const j = jacobsFalso((i) => ok([anuncio("inmuebles24", "1"), anuncio("inmuebles24", "1")]));
   const r = await explorar([COL], { jacobs: j, emitir: () => {}, facebook: false, filtros: F });
   assert.equal(r.anuncios.filter((a) => a.sourceId === "1").length, 1);
+});
+
+test("Lamudi (la ruta cara) es reserva: con 10 anuncios o más de los otros portales no se le llama", async () => {
+  const j = jacobsFalso((i) => ok(Array.from({ length: 4 }, (_, k) => anuncio(i.portal, `${i.portal}${k}`))));
+  await explorar([COL], { jacobs: j, emitir: () => {}, facebook: false, filtros: F });
+  assert.deepEqual(j.llamadas.map((l) => l.portal).sort(), ["inmuebles24", "pincali", "vivanuncios"]);
+});
+
+test("con menos de 10 anuncios se suman Lamudi y Trovit", async () => {
+  const j = jacobsFalso((i) => ok([anuncio(i.portal, i.portal)]));
+  await explorar([COL], { jacobs: j, emitir: () => {}, facebook: false, filtros: F });
+  assert.deepEqual(j.llamadas.map((l) => l.portal).sort(), ["inmuebles24", "lamudi", "pincali", "trovit", "vivanuncios"]);
 });

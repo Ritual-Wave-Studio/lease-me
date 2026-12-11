@@ -67,7 +67,7 @@ describe("CardView", () => {
     const panel = show(c);
     const stat = within(panel).getByRole("group", { name: "Seguridad" });
     expect(stat).toHaveTextContent("Alta");
-    expect(stat).toHaveTextContent("1,380 delitos en 2024");
+    expect(stat).toHaveTextContent("1,380 delitos violentos en 2024");
     expect(stat).toHaveTextContent("Roma Norte");
     expect(within(panel).getByText(/Fiscalía CDMX/)).toBeInTheDocument();
   });
@@ -141,9 +141,9 @@ describe("CardView", () => {
     expect(panel).not.toHaveTextContent("estimado");
   });
 
-  it("Dinero sin depósito ni mantenimiento dice 'no dice' y marca la entrada como estimada", () => {
+  it("Dinero sin depósito ni mantenimiento dice 'revisar en el anuncio' y marca la entrada como estimada", () => {
     const panel = show(card(), undefined, "Dinero");
-    expect(within(panel).getAllByText("no dice")).toHaveLength(2);
+    expect(within(panel).getAllByText("revisar en el anuncio")).toHaveLength(2);
     expect(panel).toHaveTextContent("desde $36,000");
     expect(panel).toHaveTextContent("estimado");
     expect(panel.textContent).not.toMatch(/NaN|undefined/);
@@ -196,9 +196,9 @@ describe("CardView", () => {
     expect(link).toHaveAttribute("rel", expect.stringContaining("noopener"));
   });
 
-  it("Anuncio sin fecha ni anunciante dice 'no dice'", () => {
+  it("Anuncio sin fecha ni anunciante dice 'revisar en el anuncio'", () => {
     const panel = show(card(), undefined, "Anuncio");
-    expect(within(panel).getAllByText("no dice")).toHaveLength(2);
+    expect(within(panel).getAllByText("revisar en el anuncio")).toHaveLength(2);
   });
 
   it("Match: las cuatro partes con sus pesos, el total y la mediana usada", () => {

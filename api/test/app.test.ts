@@ -7,6 +7,7 @@ import { estimateRoutes } from "../src/adapters/estimateRoutes";
 import { memoryStore } from "../src/adapters/memoryStore";
 import { buildApp, type AppDeps } from "../src/http/app";
 import { gastoDiario } from "../src/mcp/servicio";
+import { cardDetails } from "../src/mission/detail";
 import type { MissionStore } from "../src/ports";
 import { anchors, criteria } from "./helpers";
 
@@ -153,6 +154,27 @@ describe("POST /missions", () => {
     const second = await post("/missions", { anchors, criteria });
     expect(second.status).toBe(429);
     g.open();
+  });
+});
+
+describe("POST /missions/:id/cards/:cardId/detail", () => {
+  it("lee la página del anuncio de esa carta y la devuelve completa; si no existe, 404", async () => {
+    const catalog = catalogSource();
+    const { base, post } = await start({
+      detailsOnDemand: true,
+      details: cardDetails(),
+      source: { ...catalog, enrich: async (items) => items.map((i) => ({ ...i, listing: { ...i.listing, deposit: 777 } })) },
+    });
+    const { missionId } = (await (await post("/missions", { anchors, criteria })).json()) as { missionId: string };
+    const result = await waitDone(base, missionId);
+    const first = result.cards[0];
+    expect(first.listing.deposit).not.toBe(777);
+    const res = await post(`/missions/${missionId}/cards/${first.id}/detail`, {});
+    expect(res.status).toBe(200);
+    const { card } = (await res.json()) as { card: typeof first };
+    expect(card.id).toBe(first.id);
+    expect(card.listing.deposit).toBe(777);
+    expect((await post(`/missions/${missionId}/cards/c-nope/detail`, {})).status).toBe(404);
   });
 });
 
@@ -341,5 +363,73 @@ describe("POST /missions con sesión obligatoria", () => {
       headers: { Origin: "https://web.test", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization,content-type" },
     });
     expect(res.headers.get("access-control-allow-headers")?.toLowerCase()).toContain("authorization");
+  });
+});
+
+describe("POST /missions con topes diarios", () => {
+  const jwt = (sub: string) => `h.${Buffer.from(JSON.stringify({ sub })).toString("base64url")}.s`;
+  const launch = (base: string, token?: string, key?: string) =>
+    fetch(`${base}/missions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(key ? { "Idempotency-Key": key } : {}),
+      },
+      body: JSON.stringify({ anchors, criteria }),
+    });
+
+  it("cada usuario tiene sus misiones del día y hay un tope para todos", async () => {
+    const { base } = await start({ requireUser: async (t) => t.startsWith("h."), limits: { perUser: 2, perDay: 3 } });
+    expect((await launch(base, jwt("ana"))).status).toBe(200);
+    expect((await launch(base, jwt("ana"))).status).toBe(200);
+    const third = await launch(base, jwt("ana"));
+    expect(third.status).toBe(429);
+    expect(((await third.json()) as { error: string }).error).toMatch(/hoy/);
+    expect((await launch(base, jwt("beto"))).status).toBe(200);
+    const global = await launch(base, jwt("caro"));
+    expect(global.status).toBe(429);
+    expect(((await global.json()) as { error: string }).error).toMatch(/hoy/);
+  });
+
+  it("un reintento con la misma llave no gasta otra misión", async () => {
+    const { base } = await start({ requireUser: async (t) => t.startsWith("h."), limits: { perUser: 1, perDay: 10 } });
+    expect((await launch(base, jwt("ana"), "k1")).status).toBe(200);
+    expect((await launch(base, jwt("ana"), "k1")).status).toBe(200);
+    expect((await launch(base, jwt("ana"), "k2")).status).toBe(429);
+  });
+
+  it("detrás del proxy de Railway cuenta por la IP real (X-Forwarded-For)", async () => {
+    const { base } = await start({ limits: { perUser: 1, perDay: 10 } });
+    const from = (ip: string) =>
+      fetch(`${base}/missions`, { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": ip }, body: JSON.stringify({ anchors, criteria }) });
+    expect((await from("1.1.1.1")).status).toBe(200);
+    expect((await from("2.2.2.2")).status).toBe(200);
+    expect((await from("1.1.1.1")).status).toBe(429);
+  });
+
+  it("sin sesión obligatoria cuenta por dirección IP", async () => {
+    const { base } = await start({ limits: { perUser: 1, perDay: 10 } });
+    expect((await launch(base)).status).toBe(200);
+    expect((await launch(base)).status).toBe(429);
+  });
+});
+
+describe("POST /listings/:id/rented", () => {
+  it("marca el anuncio como rentado", async () => {
+    const marked: string[] = [];
+    const { post } = await start({ rented: { among: async () => new Set(), mark: async (id) => void marked.push(id) } });
+    expect((await post("/listings/abc/rented", {})).status).toBe(204);
+    expect(marked).toEqual(["abc"]);
+  });
+
+  it("con sesión obligatoria, sin sesión responde 401", async () => {
+    const { post } = await start({ requireUser: async () => false, rented: { among: async () => new Set(), mark: async () => {} } });
+    expect((await post("/listings/abc/rented", {})).status).toBe(401);
+  });
+
+  it("sin almacén de rentados, 404", async () => {
+    const { post } = await start();
+    expect((await post("/listings/abc/rented", {})).status).toBe(404);
   });
 });

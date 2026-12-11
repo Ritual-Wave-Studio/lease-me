@@ -25,6 +25,8 @@ export interface Colonia extends LatLng {
   alcaldia: string;
   /** Entre dos colonias de la misma zona se busca primero la de más prioridad. */
   priority?: number;
+  /** Entre el 10 % de colonias con más delitos violentos contra personas. */
+  highCrime?: boolean;
 }
 
 /** Un anuncio leído: lo que dice, lo que cumple y la cita de cada dato. */
@@ -41,8 +43,13 @@ export interface ListingSource {
   colonias(): Colonia[];
   /** Tope de colonias por misión, cuando cada búsqueda cuesta tiempo o dinero. */
   readonly maxColonias?: number;
+  /** Cuáles de estas colonias ya tienen su búsqueda guardada y vigente (repetirla no cuesta). */
+  cachedAmong?(colonias: Colonia[], criteria: Criteria): Promise<boolean[]>;
   /** Los anuncios de renta de una colonia. La ficha sirve para acotar la búsqueda; el filtro final lo hace la misión. */
-  search(colonia: Colonia, criteria: Criteria): Promise<SourceListing[]>;
+  /** Edad en ms de lo guardado de cada colonia; nulo si no está guardada. */
+  cachedAges?(colonias: Colonia[], criteria: Criteria): Promise<(number | null)[]>;
+  /** Con refresh, vuelve a pagar la búsqueda aunque esté guardada, para ver anuncios nuevos. */
+  search(colonia: Colonia, criteria: Criteria, opts?: { refresh?: boolean }): Promise<SourceListing[]>;
   /** Lector: completa el detalle de los candidatos. Devuelve la misma lista, en el mismo orden. */
   enrich?(items: SourceListing[]): Promise<SourceListing[]>;
 }
@@ -88,6 +95,23 @@ export interface SafetyProvider {
   readonly label: string;
   /** Seguridad de la colonia que contiene el punto, o nulo si no se sabe. */
   at(point: LatLng): Safety | null;
+}
+
+/** Anuncios marcados como "ya se rentó". */
+/**
+ * Archivo de anuncios: cada anuncio que se encuentra queda como fila (colonia, precio, m², etc.).
+ * Sirve para saber qué colonias no tienen nada en el presupuesto y como base para consultas.
+ */
+export interface ListingArchive {
+  record(items: SourceListing[], colonia: Colonia): Promise<void>;
+  /** Por colonia, el precio más barato visto (renta más mantenimiento) y cuántos anuncios en los últimos días. */
+  priceFloor(colonias: Colonia[]): Promise<({ min: number; count: number } | null)[]>;
+}
+
+export interface RentedListings {
+  mark(listingId: string): Promise<void>;
+  /** Cuáles de estos ya se rentaron. */
+  among(listingIds: string[]): Promise<Set<string>>;
 }
 
 export interface PoiProvider {

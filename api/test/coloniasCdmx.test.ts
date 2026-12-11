@@ -60,4 +60,39 @@ describe("coloniasCdmx", () => {
   it("con el archivo real da más de mil colonias de la CDMX", () => {
     expect(coloniasCdmx(loadSafety(), []).length).toBeGreaterThan(1000);
   });
+
+  it("con skipHigh deja fuera las colonias de incidencia alta, también las conocidas", () => {
+    const withHigh: SafetyData = {
+      ...data,
+      colonias: [...data.colonias, { c: "Movida", a: "CUAUHTEMOC", n: 900, p: 6000, r: 150, l: "alta", g: [square(-99.13, 19.43)] }],
+    };
+    const known = [{ name: "Movida", alcaldia: "Cuauhtémoc", lat: 19.43, lng: -99.13 }];
+    expect(coloniasCdmx(withHigh, known).map((c) => c.name)).toContain("Movida");
+    expect(coloniasCdmx(withHigh, known, { skipHigh: true }).map((c) => c.name)).not.toContain("Movida");
+  });
+
+  it("con skipHigh, un polígono alto con el nombre de una conocida no le quita su lugar a otro polígono bajo", () => {
+    const twice: SafetyData = {
+      ...data,
+      colonias: [
+        ...data.colonias,
+        { c: "Doble", a: "CUAUHTEMOC", n: 900, p: 6000, r: 150, l: "alta", g: [square(-99.13, 19.43)] },
+        { c: "Doble", a: "CUAUHTEMOC", n: 10, p: 6000, r: 5, l: "baja", g: [square(-99.12, 19.44)] },
+      ],
+    };
+    const known = [{ name: "Doble", alcaldia: "Cuauhtémoc", lat: 19.44, lng: -99.12 }];
+    const list = coloniasCdmx(twice, known, { skipHigh: true }).filter((c) => c.name === "Doble");
+    expect(list).toHaveLength(1);
+    expect(list[0]!.priority!).toBeGreaterThan(6000);
+  });
+
+  it("marca las colonias de incidencia alta para que el usuario pueda evitarlas", () => {
+    const withHigh: SafetyData = {
+      ...data,
+      colonias: [...data.colonias, { c: "Movida", a: "CUAUHTEMOC", n: 900, p: 6000, r: 150, l: "alta", g: [square(-99.13, 19.43)] }],
+    };
+    const list = coloniasCdmx(withHigh, []);
+    expect(list.find((c) => c.name === "Movida")?.highCrime).toBe(true);
+    expect(list.find((c) => c.name === "Napoles")?.highCrime).toBeFalsy();
+  });
 });

@@ -52,6 +52,7 @@ export type Action =
   | { type: "like"; cardId: string }
   | { type: "dismiss"; cardId: string }
   | { type: "select"; cardId: string | null }
+  | { type: "cardUpdated"; card: Card }
   | { type: "openDuel"; a: string; b: string }
   | { type: "closeDuel" };
 
@@ -183,6 +184,11 @@ export function reducer(state: State, action: Action): State {
       return {
         ...state,
         mission: { ...state.mission, status: action.status, error: action.error ?? null },
+      };
+    case "cardUpdated":
+      return {
+        ...state,
+        mission: { ...state.mission, cards: state.mission.cards.map((c) => (c.id === action.card.id ? action.card : c)) },
       };
     case "like":
       return {

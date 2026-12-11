@@ -2,8 +2,8 @@
 // con los puertos de la misión. El buscador y el verificador comparten los anuncios
 // originales de Jacobs, por eso salen juntos de una sola función.
 import type { ChipFacts, ChipId, Criteria } from "@leaseme/shared";
-import type { JacobsAnuncio } from "../../agents/src/contrato-jacobs.ts";
-import { explorar, MAX_COLONIAS } from "../../agents/src/explorador.ts";
+import type { BuscarAnunciosIn, JacobsAnuncio } from "../../agents/src/contrato-jacobs.ts";
+import { explorar, MAX_COLONIAS, PORTALES_BASE } from "../../agents/src/explorador.ts";
 import type { ClienteJacobs } from "../../agents/src/jacobs.ts";
 import { completar } from "../../agents/src/lector.ts";
 import { verificar } from "../../agents/src/verificador.ts";
@@ -19,6 +19,8 @@ const MAX_FROM_COLONIA_METERS = 3000;
 
 /** Lecturas de página por colonia para anuncios a los que el listado no les trae lo básico. */
 const DEFAULT_DETAIL_READS = 4;
+/** Lo más que da el investigador por portal y colonia (no tiene página 2). */
+const MAX_PER_PORTAL = 30;
 const BASICS = ["price", "m2", "beds", "baths"] as const;
 
 interface Original {
@@ -139,6 +141,36 @@ export function outsideCdmx(a: JacobsAnuncio): boolean {
   return texts.some((text) => !!text && text.split(",").slice(1).some((part) => ELSEWHERE.has(plain(part))));
 }
 
+/** Frases del título o del texto del listado que dicen un deseo (sin leer la página). El "no" va primero. */
+const TEXT_RULES: { chip: ChipId; value: "yes" | "no"; re: RegExp }[] = [
+  { chip: "pet_small", value: "no", re: /\b(no se aceptan mascotas|no (?:acepta|admite)n? mascotas|no mascotas|sin mascotas)\b/ },
+  { chip: "pet_small", value: "yes", re: /\b(pet ?friendly|(?:se )?aceptan? mascotas|mascotas bienvenidas|admite mascotas)\b/ },
+  { chip: "furnished", value: "no", re: /\b(sin amueblar|sin muebles|no amueblad[oa])\b/ },
+  { chip: "furnished", value: "yes", re: /(?<!semi[ -]?)\b(amueblad[oa]s?|furnished)\b/ },
+  { chip: "terrace", value: "yes", re: /\b(terraza|jardin|roof ?garden|roof ?top)\b/ },
+  { chip: "elevator", value: "yes", re: /\b(elevador|ascensor|planta baja)\b/ },
+  { chip: "no_aval", value: "no", re: /\b(con aval|requiere aval|se requiere aval|aval obligatorio)\b/ },
+  { chip: "no_aval", value: "yes", re: /\b(sin aval|no (?:se )?requiere aval|sin fiador)\b/ },
+  { chip: "parking", value: "yes", re: /\b(estacionamiento|cajon(?:es)? de estacionamiento)\b/ },
+];
+
+export function factsFromText(text: string): { facts: Partial<ChipFacts>; quotes: Partial<Record<ChipId, string>> } {
+  const facts: Partial<ChipFacts> = {};
+  const quotes: Partial<Record<ChipId, string>> = {};
+  const flat = plain(text).replace(/[-–]/g, " ");
+  // "semi amueblado" no es amueblado: se quita antes de buscar.
+  const cleaned = flat.replace(/\bsemi ?amueblad[oa]s?\b/g, " ");
+  for (const rule of TEXT_RULES) {
+    if (facts[rule.chip]) continue;
+    const m = rule.re.exec(cleaned);
+    if (!m) continue;
+    facts[rule.chip] = rule.value;
+    quotes[rule.chip] = m[1];
+  }
+  if (facts.pet_small === "no") facts.pet_large = "no";
+  return { facts, quotes };
+}
+
 /** Sin precio, m², recámaras o baños no se puede comparar contra la ficha: el anuncio no entra. */
 export function toSourceListing({ anuncio: a, colonia, point }: Original): SourceListing | null {
   if (a.price === null || a.m2 === null || a.beds === null || a.baths === null) return null;
@@ -158,6 +190,13 @@ export function toSourceListing({ anuncio: a, colonia, point }: Original): Sourc
   for (const chip of Object.keys(facts) as ChipId[]) {
     const quote = a.evidence.find((e) => e.field === CHIP_FIELD[chip] && e.value !== "no_dice")?.quote;
     if (quote) quotes[chip] = quote;
+  }
+  // Lo que los campos no dicen, a veces lo dice el título o el texto del listado (sin costo).
+  const fromText = factsFromText(`${a.title ?? ""}. ${a.description ?? ""}`);
+  for (const chip of Object.keys(fromText.facts) as ChipId[]) {
+    if (facts[chip]) continue;
+    facts[chip] = fromText.facts[chip];
+    if (fromText.quotes[chip]) quotes[chip] = fromText.quotes[chip];
   }
 
   return {
@@ -198,7 +237,12 @@ function median(values: number[]): number | null {
 }
 
 export function jacobsAgents(opts: {
-  jacobs: ClienteJacobs;
+  /** Con hasSearch (el caché delante), la misión sabe qué colonias ya están guardadas. */
+  jacobs: ClienteJacobs & {
+    hasSearches?(inputs: BuscarAnunciosIn[]): Promise<boolean[]>;
+    searchAges?(inputs: BuscarAnunciosIn[]): Promise<(number | null)[]>;
+    refrescarAnuncios?: ClienteJacobs["buscarAnuncios"];
+  };
   colonias: Colonia[];
   /** Facebook Marketplace como quinta fuente. */
   facebook?: boolean;
@@ -210,25 +254,61 @@ export function jacobsAgents(opts: {
 }): { source: ListingSource; verifier: Verifier } {
   const { jacobs } = opts;
   const originals = new Map<string, Original>();
+  const filtrosDe = (criteria: Criteria) => ({
+    max_price: Math.round(criteria.maxPrice * PRICE_MARGIN),
+    beds: criteria.beds,
+    baths: criteria.baths,
+    min_m2: criteria.minM2,
+  });
+  const hasSearches = jacobs.hasSearches?.bind(jacobs);
+  const searchAges = jacobs.searchAges?.bind(jacobs);
+  const baseInputs = (colonias: Colonia[], criteria: Criteria) => {
+    const filtros = filtrosDe(criteria);
+    return colonias.flatMap((c) => PORTALES_BASE.map((portal) => ({ colonia: c.name, alcaldia: c.alcaldia, portal, filtros })));
+  };
 
   const source: ListingSource = {
-    label: `Jacobs (Inmuebles24, Lamudi, Vivanuncios y Pincali; ${opts.geocoder ? "ubicación por dirección cuando el anuncio la trae, si no" : "ubicación"} aproximada por colonia)`,
+    label: `Jacobs (Inmuebles24, Vivanuncios y Pincali, con Lamudi y Trovit de reserva; ${opts.geocoder ? "ubicación por dirección cuando el anuncio la trae, si no" : "ubicación"} aproximada por colonia)`,
     maxColonias: opts.maxColonias ?? MAX_COLONIAS,
     colonias: () => opts.colonias,
+    ...(hasSearches
+      ? {
+          // Guardada si los portales base ya se buscaron con esta ficha (las reservas son aparte).
+          async cachedAmong(colonias: Colonia[], criteria: Criteria) {
+            const filtros = filtrosDe(criteria);
+            const inputs = colonias.flatMap((c) =>
+              PORTALES_BASE.map((portal) => ({ colonia: c.name, alcaldia: c.alcaldia, portal, filtros })),
+            );
+            const hits = await hasSearches(inputs);
+            return colonias.map((_, i) => PORTALES_BASE.every((__, j) => hits[i * PORTALES_BASE.length + j]));
+          },
+        }
+      : {}),
+    ...(searchAges
+      ? {
+          // Edad de lo guardado: la del portal base más viejo; nulo si alguno falta o venció.
+          async cachedAges(colonias: Colonia[], criteria: Criteria) {
+            const ages = await searchAges(baseInputs(colonias, criteria));
+            return colonias.map((_, i) => {
+              const mine = ages.slice(i * PORTALES_BASE.length, (i + 1) * PORTALES_BASE.length);
+              return mine.some((a) => a === null) ? null : Math.max(...(mine as number[]));
+            });
+          },
+        }
+      : {}),
 
-    async search(colonia: Colonia, criteria: Criteria) {
+    async search(colonia: Colonia, criteria: Criteria, searchOpts: { refresh?: boolean } = {}) {
+      // Al refrescar se vuelve a pagar la búsqueda aunque esté guardada, para ver anuncios nuevos.
+      const investigator =
+        searchOpts.refresh && jacobs.refrescarAnuncios ? { ...jacobs, buscarAnuncios: jacobs.refrescarAnuncios.bind(jacobs) } : jacobs;
       const found = await explorar(
         [{ nombre: colonia.name, alcaldia: colonia.alcaldia, centro: { lat: colonia.lat, lng: colonia.lng } }],
         {
-          jacobs,
+          jacobs: investigator,
           emitir: noop,
           facebook: opts.facebook ?? false,
-          filtros: {
-            max_price: Math.round(criteria.maxPrice * PRICE_MARGIN),
-            beds: criteria.beds,
-            baths: criteria.baths,
-            min_m2: criteria.minM2,
-          },
+          filtros: filtrosDe(criteria),
+          maxPorPortal: MAX_PER_PORTAL,
         },
       );
       if (found.anuncios.length === 0 && (found.jacobsCaido || found.topeDiario)) {
