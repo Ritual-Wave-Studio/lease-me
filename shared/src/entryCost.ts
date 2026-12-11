@@ -5,6 +5,6 @@ export function entryCost(listing: Pick<Listing, "price" | "deposit">): {
   amount: number;
   estimated: boolean;
 } {
-  if (listing.deposit === undefined) return { amount: listing.price * 2, estimated: true };
+  if (listing.deposit == null) return { amount: listing.price * 2, estimated: true };
   return { amount: listing.price + listing.deposit, estimated: false };
 }
