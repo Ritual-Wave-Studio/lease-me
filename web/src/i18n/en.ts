@@ -208,4 +208,12 @@ export const en: Record<TextKey, string> = {
   vs_median_above_alcaldia: "{pct}% above the borough median ({amount})",
   vs_median_same: "At the area median ({amount})",
   hours_week: "{h} h a week",
+  login_title: "Sign in to launch missions",
+  login_hint: "The judges' account is in the project description.",
+  login_email: "Email",
+  login_password: "Password",
+  login_submit: "Sign in",
+  login_wait: "Signing in…",
+  logout: "Sign out",
+  login_failed: "Wrong email or password",
 };
