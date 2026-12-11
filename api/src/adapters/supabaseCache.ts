@@ -8,6 +8,7 @@ export function supabaseCache(opts: { url: string; key: string; table?: string; 
   const doFetch = opts.fetch ?? fetch;
   const endpoint = `${opts.url.replace(/\/+$/, "")}/rest/v1/${opts.table ?? "leaseme_cache"}`;
   const headers = { apikey: opts.key, Authorization: `Bearer ${opts.key}` };
+  const quote = (k: string) => `"${k.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
   return {
     async get(key) {
       const url = new URL(endpoint);
@@ -21,7 +22,6 @@ export function supabaseCache(opts: { url: string; key: string; table?: string; 
     async getMany(keys) {
       const out = new Map<string, { value: unknown; storedAt: number }>();
       // PostgREST: in.("a","b") con comillas y barras escapadas; de 50 en 50 para no pasar el largo de la URL.
-      const quote = (k: string) => `"${k.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
       for (let i = 0; i < keys.length; i += 50) {
         const url = new URL(endpoint);
         url.searchParams.set("key", `in.(${keys.slice(i, i + 50).map(quote).join(",")})`);
@@ -31,6 +31,18 @@ export function supabaseCache(opts: { url: string; key: string; table?: string; 
         for (const row of (await res.json()) as { key: string; value: unknown; stored_at: string }[]) {
           out.set(row.key, { value: row.value, storedAt: Date.parse(row.stored_at) });
         }
+      }
+      return out;
+    },
+    async stampsMany(keys) {
+      const out = new Map<string, number>();
+      for (let i = 0; i < keys.length; i += 50) {
+        const url = new URL(endpoint);
+        url.searchParams.set("key", `in.(${keys.slice(i, i + 50).map(quote).join(",")})`);
+        url.searchParams.set("select", "key,stored_at");
+        const res = await doFetch(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+        if (!res.ok) throw new Error(`Supabase respondió ${res.status} al leer el caché`);
+        for (const row of (await res.json()) as { key: string; stored_at: string }[]) out.set(row.key, Date.parse(row.stored_at));
       }
       return out;
     },

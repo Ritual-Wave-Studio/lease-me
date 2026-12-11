@@ -50,4 +50,12 @@ describe("supabaseCache", () => {
     const u = new URL(String(fetchFn.mock.calls[0][0]));
     expect(u.searchParams.get("key")).toContain('"b|x, \\"y\\""');
   });
+
+  it("stampsMany pide solo llave y fecha, sin bajar el contenido", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(json([{ key: "a", stored_at: "2026-12-11T00:00:00.000Z" }]));
+    const cache = supabaseCache({ url: "https://x.supabase.co", key: "sk", fetch: fetchFn });
+    const got = await cache.stampsMany!(["a", "b"]);
+    expect(got).toEqual(new Map([["a", Date.parse("2026-12-11T00:00:00.000Z")]]));
+    expect(new URL(String(fetchFn.mock.calls[0][0])).searchParams.get("select")).toBe("key,stored_at");
+  });
 });

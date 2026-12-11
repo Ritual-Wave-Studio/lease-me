@@ -141,4 +141,19 @@ describe("cachedJacobs", () => {
     expect(await cache.get("a")).toBeNull();
     expect(await cache.get("d")).toMatchObject({ value: "d" });
   });
+
+  it("para saber qué búsquedas siguen vigentes usa solo las fechas si el almacén las da", async () => {
+    const { jacobs } = fakeJacobs();
+    const base = memoryCache();
+    let full = 0;
+    const cache = {
+      ...base,
+      getMany: async (keys: string[]) => { full += 1; return base.getMany!(keys); },
+      stampsMany: async (keys: string[]) => new Map([...(await base.getMany!(keys))].map(([k, v]) => [k, v.storedAt] as const)),
+    };
+    const c = cachedJacobs(jacobs, { cache, ttlMs: 3 * DAY, now: () => 0 });
+    await c.buscarAnuncios(query());
+    expect(await c.hasSearches([query(), query({ colonia: "Otra" })])).toEqual([true, false]);
+    expect(full).toBe(0);
+  });
 });

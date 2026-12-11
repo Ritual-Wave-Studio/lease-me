@@ -9,6 +9,8 @@ export interface JsonCache {
   set(key: string, value: unknown, storedAt: number): Promise<void>;
   /** Varias llaves de una vez. Solo devuelve las que existen. */
   getMany?(keys: string[]): Promise<Map<string, { value: unknown; storedAt: number }>>;
+  /** Solo la fecha de varias llaves, sin bajar el contenido. */
+  stampsMany?(keys: string[]): Promise<Map<string, number>>;
 }
 
 /** Lee varias llaves con getMany si el almacén lo tiene; si no, una por una. */
@@ -100,6 +102,11 @@ export function cachedJacobs(
     async hasSearches(inputs: BuscarAnunciosIn[]) {
       const keys = inputs.map((i) => searchKey(i).key);
       try {
+        // Para saber si siguen vigentes basta la fecha: no se baja el contenido de cada búsqueda.
+        if (opts.cache.stampsMany) {
+          const stamps = await opts.cache.stampsMany(keys);
+          return keys.map((k) => (stamps.has(k) ? fresh({ storedAt: stamps.get(k)! }, opts.ttlMs) : false));
+        }
         const hits = await readMany(opts.cache, keys);
         return keys.map((k) => fresh(hits.get(k) ?? null, opts.ttlMs));
       } catch (error) {
