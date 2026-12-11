@@ -100,6 +100,8 @@ export interface MissionRecord {
 export interface MissionStore {
   create(record: MissionRecord): void;
   has(missionId: string): boolean;
+  /** Las anclas y la ficha con que se lanzó, o nulo si no existe. */
+  record(missionId: string): MissionRecord | null;
   append(event: MissionEvent): void;
   events(missionId: string): MissionEvent[];
   result(missionId: string): MissionResult | null;
