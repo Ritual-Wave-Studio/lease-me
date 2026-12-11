@@ -27,6 +27,22 @@ describe("createPlaceSearch", () => {
     expect(u.searchParams.get("access_token")).toBe("pk.x");
   });
 
+  it("solo busca dentro de la CDMX y descarta lo que caiga fuera", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      json({
+        features: [
+          feature("Torre Reforma", "Cuauhtémoc, CDMX", -99.1756, 19.4235),
+          feature("Plaza Satélite", "Naucalpan, Edomex", -99.236, 19.51),
+          feature("Centro", "Guadalajara, Jalisco", -103.35, 20.67),
+        ],
+      }),
+    );
+    const places = await createPlaceSearch("pk.x", fetchMock)!("plaza");
+    expect(places.map((p) => p.name)).toEqual(["Torre Reforma"]);
+    const u = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(u.searchParams.get("bbox")).toBe("-99.365,19.048,-98.94,19.593");
+  });
+
   it("menos de 3 letras no busca (cada búsqueda cuesta)", async () => {
     const fetchMock = vi.fn<typeof fetch>();
     expect(await createPlaceSearch("pk.x", fetchMock)!("to")).toEqual([]);
