@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authConfig, listingAgents, mcpConfig } from "../src/wiring";
+import { authConfig, geoProviders, listingAgents, mcpConfig } from "../src/wiring";
 
 describe("listingAgents", () => {
   it("sin datos de Jacobs usa el catálogo de muestra y el verificador local", () => {
@@ -54,5 +54,16 @@ describe("authConfig", () => {
 
   it("con las dos, verifica la sesión con Supabase", () => {
     expect(typeof authConfig({ SUPABASE_URL: "https://x", SUPABASE_KEY: "k" })).toBe("function");
+  });
+});
+
+describe("geoProviders", () => {
+  it("sin MAPBOX_TOKEN estima trayectos y usa círculos", () => {
+    const g = geoProviders({});
+    expect(g.routes.label).toMatch(/estimación/);
+  });
+
+  it("con MAPBOX_TOKEN mide con Mapbox", () => {
+    expect(geoProviders({ MAPBOX_TOKEN: "sk.x" }).routes.label).toMatch(/Mapbox/);
   });
 });

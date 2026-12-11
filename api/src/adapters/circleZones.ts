@@ -7,24 +7,38 @@ import { reachMeters } from "./estimateRoutes";
 const asShape = (coords: MultiPolygon): GeoJSON.MultiPolygon | null =>
   coords.length === 0 ? null : { type: "MultiPolygon", coordinates: coords };
 
-function reach(anchors: Anchor[], minutes: number): MultiPolygon {
-  const disks = anchors.map((a): Polygon => [circle(a, reachMeters(a.mode, minutes)) as [number, number][]]);
-  if (disks.length === 0) return [];
-  return disks.length === 1 ? [disks[0]] : polygonClipping.intersection(disks[0], ...disks.slice(1));
+/** Lo que se alcanza desde un ancla en esos minutos, como círculo aproximado. */
+export const anchorDisk = (a: Anchor, minutes: number): MultiPolygon => [
+  [circle(a, reachMeters(a.mode, minutes)) as [number, number][]],
+];
+
+function intersect(shapes: MultiPolygon[]): MultiPolygon {
+  if (shapes.length === 0) return [];
+  return shapes.length === 1 ? shapes[0] : polygonClipping.intersection(shapes[0], ...shapes.slice(1));
 }
 
 /**
- * Zonas como círculos por ancla, sin servicio de isócronas.
- * Dorada: intersección al ideal. Azul: intersección al máximo, menos la dorada.
- * Todas las anclas se declaran aproximadas.
+ * Dorada: intersección de lo que cada ancla alcanza al ideal.
+ * Azul: intersección al máximo, menos la dorada.
  */
+export function combineZones(ideal: MultiPolygon[], max: MultiPolygon[]): { gold: GeoJSON.MultiPolygon | null; blue: GeoJSON.MultiPolygon | null } {
+  const gold = intersect(ideal);
+  const all = intersect(max);
+  const blue = gold.length === 0 ? all : all.length === 0 ? [] : polygonClipping.difference(all, gold);
+  return { gold: asShape(gold), blue: asShape(blue) };
+}
+
+export type { MultiPolygon, Polygon };
+
+/** Zonas como círculos por ancla, sin servicio de isócronas. Todas las anclas se declaran aproximadas. */
 export function circleZones(): ZoneProvider {
   return {
     async zones(anchors, idealMin, maxMin) {
-      const gold = reach(anchors, idealMin);
-      const max = reach(anchors, maxMin);
-      const blue = gold.length === 0 ? max : max.length === 0 ? [] : polygonClipping.difference(max, gold);
-      return { gold: asShape(gold), blue: asShape(blue), approximateAnchorIds: anchors.map((a) => a.id) };
+      const { gold, blue } = combineZones(
+        anchors.map((a) => anchorDisk(a, idealMin)),
+        anchors.map((a) => anchorDisk(a, maxMin)),
+      );
+      return { gold, blue, approximateAnchorIds: anchors.map((a) => a.id) };
     },
   };
 }

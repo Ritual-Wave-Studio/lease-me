@@ -40,8 +40,8 @@ Cada dependencia externa entra por un puerto (`api/src/ports.ts`) y hoy tiene un
 | Puerto | Adaptador de hoy | Lo que sigue |
 |---|---|---|
 | Anuncios | Catálogo de muestra: anuncios inventados de 27 colonias, siempre los mismos. Con `JACOBS_MCP_URL` y `JACOBS_MCP_TOKEN`, los agentes de `api/agents` (Explorador, Lector y Verificador) leen portales reales con el investigador; ese camino está probado con respuestas simuladas, falta correrlo en vivo. | Probarlo en vivo. Los anuncios reales se ubican por su dirección (Nominatim, sin llave); si no traen dirección, cerca del centro de su colonia. Si al listado le falta precio, m², recámaras o baños, se lee la página del anuncio antes de descartarlo. |
-| Trayectos | Estimación por distancia. El tráfico es aproximado, no medido. | Google Routes. |
-| Zonas | Círculos por ancla, marcados como aproximados. | Isócronas de Mapbox. |
+| Trayectos | Con `MAPBOX_TOKEN`, Mapbox Directions: en auto, con tráfico de un martes típico (`driving-traffic`) contra sin tráfico (`driving`); a pie y en bici, sus perfiles. Transporte público y cualquier fallo caen a la estimación por distancia. Sin token, todo es estimado. | |
+| Zonas | Con `MAPBOX_TOKEN`, isócronas de Mapbox (hasta 60 min; en auto con tráfico a la hora de salida). Transporte público y fallos usan el círculo y se marcan aproximados. Sin token, círculos. | |
 | Lugares cercanos | OpenStreetMap vía Overpass, sin llave. Si no responde, las cartas salen sin lugares y la misión lo dice. | |
 | Misiones | En memoria: se pierden al reiniciar. | Postgres. |
 
@@ -61,6 +61,7 @@ Variables de entorno de la API:
 | `MISSION_TIMEOUT_MS` | Plazo de la misión. Por omisión 120000 con la muestra y 300000 con el investigador. |
 | `LEASEME_MCP_TOKENS` | Tokens del conector MCP, separados por coma. Con al menos uno se monta `/mcp` (ver `api/mcp/README.md`); sin ninguno la ruta no existe. |
 | `LEASEME_TOPE_DIARIO_USD` | Tope de gasto diario del conector MCP: cada misión lanzada desde ahí aparta 0.50 USD. Por omisión 25. Se cuenta en memoria y en hora de CDMX. |
+| `MAPBOX_TOKEN` | Token de Mapbox para trayectos e isócronas. Puede ser uno secreto (`sk.`): se queda en el servidor. |
 | `SUPABASE_URL`, `SUPABASE_KEY` | Con las dos, lanzar una misión (`POST /missions`) pide una sesión de Supabase Auth (`Authorization: Bearer`). La llave es la publicable. Leer misiones y sus eventos no la pide: los ids no se adivinan. |
 
 En Railway: `npm run start -w api`.
@@ -73,9 +74,10 @@ Van en `web/.env.local` (hay un ejemplo en `web/.env.example`).
 |---|---|
 | `VITE_API_URL` | Vacía: usa la misión grabada. Con una URL: habla con la API. |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` | Con las dos, la app pide iniciar sesión con correo y contraseña (Supabase Auth) y manda el token al lanzar misiones. Sin ellas, la app queda abierta. |
-| `VITE_MAP_STYLE` | Opcional. URL de un estilo de MapLibre. Con `blank` usa un fondo liso que no necesita red. Por omisión usa el estilo Positron de OpenFreeMap. |
+| `VITE_MAPBOX_TOKEN` | Token público de Mapbox (`pk.`). Con él el mapa es de Mapbox, como piden sus términos para mostrar sus isócronas. Un token `sk.` se ignora. Sin él, MapLibre con OpenFreeMap. |
+| `VITE_MAP_STYLE` | Opcional. URL de un estilo (de Mapbox si hay token, de MapLibre si no). Con `blank` usa un fondo liso que no necesita red. |
 
-Ninguna llave de API vive en el navegador. Las de Firecrawl, Google Routes, Mapbox y Anthropic son de la API.
+En el navegador solo van llaves públicas (Supabase publicable y Mapbox `pk.`). Las de Firecrawl, el investigador y Mapbox `sk.` son de la API.
 
 ## Despliegue del front
 
