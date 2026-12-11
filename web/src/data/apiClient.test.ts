@@ -83,6 +83,15 @@ describe("apiClient", () => {
     expect((error as { status?: number }).status).toBe(429);
   });
 
+  it("marca un anuncio como rentado con la sesión", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await createApiClient("https://api.test", async () => "tok").markRented!("l 1");
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe("https://api.test/listings/l%201/rented");
+    expect(init?.method).toBe("POST");
+    expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer tok");
+  });
+
   it("si no se puede leer la sesión da un error claro y no llama a la API", async () => {
     const client = createApiClient("https://api.test", async () => { throw new Error("almacenamiento"); });
     await expect(client.startMission(anchors, criteria)).rejects.toThrow("No se pudo leer la sesión");

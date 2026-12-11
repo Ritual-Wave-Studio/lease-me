@@ -418,6 +418,14 @@ describe("runMission", () => {
     });
   });
 
+  it("no ofrece anuncios que alguien marcó como rentados", async () => {
+    const libre = sample();
+    const rentado = sample();
+    const { run } = setup([libre, rentado], { rented: { among: async (ids) => new Set(ids.filter((id) => id === rentado.listing.id)), mark: async () => {} } });
+    const ids = ofType(await run(), "card_ready").map((e) => e.payload.card.listing.id);
+    expect(ids).toEqual([libre.listing.id]);
+  });
+
   it("con detalle bajo demanda no lee páginas en la misión; las lee al pedir el detalle de una carta", async () => {
     const item = sample({ lat: 19.39 });
     const seen: string[][] = [];

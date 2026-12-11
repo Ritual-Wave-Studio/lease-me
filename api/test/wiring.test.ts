@@ -27,6 +27,13 @@ describe("listingAgents", () => {
     expect(persisted.source.label).toMatch(/caché de 7 días en Supabase/);
   });
 
+  it("siempre hay dónde marcar anuncios rentados, también con la muestra", async () => {
+    const r = listingAgents({}).rented!;
+    await r.mark("x");
+    expect([...(await r.among(["x", "y"]))]).toEqual(["x"]);
+    expect(listingAgents({ JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t" }).rented).toBeDefined();
+  });
+
   it("con Jacobs lee la página de cada anuncio al abrir la carta, salvo DETAILS=mission", () => {
     const base = { JACOBS_MCP_URL: "https://example.com/mcp", JACOBS_MCP_TOKEN: "t" };
     const w = listingAgents(base);

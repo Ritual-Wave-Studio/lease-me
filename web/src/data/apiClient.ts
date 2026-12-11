@@ -41,6 +41,7 @@ async function request<T>(url: string, body?: unknown, token?: TokenSource): Pro
     }
     throw Object.assign(new Error(message), { status: res.status });
   }
+  if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
 
@@ -71,6 +72,7 @@ export function createApiClient(baseUrl: string, token?: TokenSource): MissionCl
           token,
         )
       ).card,
+    markRented: (listingId) => request<void>(`${base}/listings/${encodeURIComponent(listingId)}/rented`, {}, token),
 
     streamEvents(missionId, onEvent, onError, opts): MissionStream {
       const source = new EventSource(

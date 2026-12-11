@@ -27,6 +27,7 @@ import type {
   Verifier,
   SafetyProvider,
   ZoneProvider,
+  RentedListings,
 } from "../ports";
 import { buildCard, chipFacts, CHIP_LABEL } from "./card";
 import { verify } from "./verify";
@@ -65,6 +66,8 @@ export interface MissionDeps {
   detailsOnDemand?: boolean;
   /** Dónde guardar lo necesario para completar una carta después. */
   details?: CardDetails;
+  /** Anuncios que alguien marcó como rentados: no se ofrecen. */
+  rented?: RentedListings;
 }
 
 type EventBody = MissionEvent extends infer E
@@ -188,6 +191,14 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
       const fromCache = byColonia.flat().filter(fits).length;
       // Solo se paga por colonias nuevas si lo guardado no alcanza o si el usuario pidió otras.
       if (criteria.more || fromCache < ENOUGH_FROM_CACHE) byColonia = [...byColonia, ...(await searchAll(freshColonias))];
+    }
+    if (deps.rented) {
+      try {
+        const gone = await deps.rented.among(byColonia.flat().map((item) => item.listing.id));
+        if (gone.size > 0) byColonia = byColonia.map((group) => group.filter((item) => !gone.has(item.listing.id)));
+      } catch (error) {
+        deps.log?.(error);
+      }
     }
     const read = byColonia.flat();
     const fitting = interleave(byColonia.map((group) => group.filter(fits)));

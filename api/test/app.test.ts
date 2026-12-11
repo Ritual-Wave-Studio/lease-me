@@ -405,3 +405,22 @@ describe("POST /missions con topes diarios", () => {
     expect((await launch(base)).status).toBe(429);
   });
 });
+
+describe("POST /listings/:id/rented", () => {
+  it("marca el anuncio como rentado", async () => {
+    const marked: string[] = [];
+    const { post } = await start({ rented: { among: async () => new Set(), mark: async (id) => void marked.push(id) } });
+    expect((await post("/listings/abc/rented", {})).status).toBe(204);
+    expect(marked).toEqual(["abc"]);
+  });
+
+  it("con sesión obligatoria, sin sesión responde 401", async () => {
+    const { post } = await start({ requireUser: async () => false, rented: { among: async () => new Set(), mark: async () => {} } });
+    expect((await post("/listings/abc/rented", {})).status).toBe(401);
+  });
+
+  it("sin almacén de rentados, 404", async () => {
+    const { post } = await start();
+    expect((await post("/listings/abc/rented", {})).status).toBe(404);
+  });
+});

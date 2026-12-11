@@ -142,6 +142,20 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     },
   );
 
+  /** "Ya se rentó": el anuncio deja de ofrecerse a todos. */
+  app.post("/listings/:id/rented", async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
+    if (!deps.rented) return reply.code(404).send({ error: "No disponible" });
+    if (deps.requireUser) {
+      const m = /^Bearer\s+(.+)$/i.exec(request.headers.authorization ?? "");
+      const ok = m ? await deps.requireUser(m[1].trim()).catch(() => false) : false;
+      if (!ok) return reply.code(401).send({ error: "Inicia sesión para marcarlo." });
+    }
+    const id = request.params.id;
+    if (id.length === 0 || id.length > 200) return reply.code(400).send({ error: "Id no válido" });
+    await deps.rented.mark(id);
+    return reply.code(204).send();
+  });
+
   /** Abre un SSE. Devuelve cómo escribir un evento y cómo saber si el cliente sigue ahí. */
   function openStream(reply: FastifyReply) {
     const raw = reply.raw;

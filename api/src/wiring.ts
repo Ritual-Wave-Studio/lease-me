@@ -14,9 +14,10 @@ import { jacobsAgents } from "./adapters/jacobsAgents";
 import { nominatimGeocoder } from "./adapters/nominatimGeocoder";
 import { supabaseAuth } from "./adapters/supabaseAuth";
 import { supabaseCache } from "./adapters/supabaseCache";
+import { rentedListings } from "./adapters/rentedListings";
 import { gastoDiario } from "./mcp/servicio";
 import { cardDetails, type CardDetails } from "./mission/detail";
-import type { ListingSource, PoiProvider, SafetyProvider, RouteProvider, Verifier, ZoneProvider } from "./ports";
+import type { ListingSource, PoiProvider, RentedListings, SafetyProvider, RouteProvider, Verifier, ZoneProvider } from "./ports";
 
 type Env = Record<string, string | undefined>;
 
@@ -30,11 +31,12 @@ export function listingAgents(env: Env): {
   timeoutMs: number;
   detailsOnDemand?: boolean;
   details?: CardDetails;
+  rented?: RentedListings;
 } {
   const catalog = catalogSource();
   const timeout = Number(env.MISSION_TIMEOUT_MS);
   if (!env.JACOBS_MCP_URL || !env.JACOBS_MCP_TOKEN) {
-    return { source: catalog, timeoutMs: timeout > 0 ? timeout : 120_000 };
+    return { source: catalog, timeoutMs: timeout > 0 ? timeout : 120_000, rented: rentedListings(memoryCache()) };
   }
   const client = crearClienteJacobs({ url: env.JACOBS_MCP_URL, token: env.JACOBS_MCP_TOKEN });
   // Una búsqueda de colonia y portal se paga una vez y se reutiliza mientras siga vigente (7 días por omisión).
@@ -43,8 +45,9 @@ export function listingAgents(env: Env): {
   // Con la llave de servidor de Supabase, el caché sobrevive a los despliegues.
   const persisted =
     env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY ? supabaseCache({ url: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_KEY }) : undefined;
+  const store = persisted ?? memoryCache();
   const jacobs = cached
-    ? cachedJacobs(client, { cache: persisted ?? memoryCache(), ttlMs: days * 86_400_000, readTtlMs: days * 2 * 86_400_000, log: (m) => console.warn(m) })
+    ? cachedJacobs(client, { cache: store, ttlMs: days * 86_400_000, readTtlMs: days * 2 * 86_400_000, log: (m) => console.warn(m) })
     : client;
   const agents = jacobsAgents({
     jacobs,
@@ -62,7 +65,7 @@ export function listingAgents(env: Env): {
     : agents.source;
   // La página de cada anuncio (lo caro) se lee al abrir la carta, salvo DETAILS=mission.
   const detailsOnDemand = env.DETAILS !== "mission";
-  return { ...agents, source, timeoutMs: timeout > 0 ? timeout : 480_000, detailsOnDemand, details: cardDetails() };
+  return { ...agents, source, timeoutMs: timeout > 0 ? timeout : 480_000, detailsOnDemand, details: cardDetails(), rented: rentedListings(store) };
 }
 
 /** Conector MCP: solo con LEASEME_MCP_TOKENS (separados por coma). Tope diario en LEASEME_TOPE_DIARIO_USD, 25 por omisión. */

@@ -21,6 +21,8 @@ export interface MissionClient {
   getResult(missionId: string): Promise<MissionResult>;
   /** Lee la página del anuncio de una carta y la devuelve completa. Sin él, la carta se queda como llegó. */
   getCardDetail?(missionId: string, cardId: string): Promise<Card>;
+  /** "Ya se rentó": deja de ofrecerse a todos. */
+  markRented?(listingId: string): Promise<void>;
 }
 
 /** Con VITE_API_URL usa la API; sin ella, la misión grabada de fixtures/. */

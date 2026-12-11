@@ -94,6 +94,13 @@ export interface SafetyProvider {
   at(point: LatLng): Safety | null;
 }
 
+/** Anuncios marcados como "ya se rentó". */
+export interface RentedListings {
+  mark(listingId: string): Promise<void>;
+  /** Cuáles de estos ya se rentaron. */
+  among(listingIds: string[]): Promise<Set<string>>;
+}
+
 export interface PoiProvider {
   readonly label: string;
   /** Lugares alrededor de cada punto, en el mismo orden. */
