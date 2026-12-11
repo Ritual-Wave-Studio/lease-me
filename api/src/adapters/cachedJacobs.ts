@@ -26,17 +26,26 @@ const bucket = (price: number) => Math.ceil(price / PRICE_STEP) * PRICE_STEP;
 const plain = (text: string) =>
   text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
+export type CachedJacobs = ClienteJacobs & { hasSearch(input: BuscarAnunciosIn): Promise<boolean> };
+
 export function cachedJacobs(
   jacobs: ClienteJacobs,
-  opts: { cache: JsonCache; ttlMs: number; now?: () => number; log?: (error: unknown) => void },
-): ClienteJacobs {
+  opts: {
+    cache: JsonCache;
+    ttlMs: number;
+    /** Vigencia de las lecturas de anuncio; por omisión la misma que las búsquedas. */
+    readTtlMs?: number;
+    now?: () => number;
+    log?: (error: unknown) => void;
+  },
+): CachedJacobs {
   const now = opts.now ?? Date.now;
-  const fresh = (hit: { storedAt: number } | null) => hit !== null && now() - hit.storedAt <= opts.ttlMs;
+  const fresh = (hit: { storedAt: number } | null, ttl: number) => hit !== null && now() - hit.storedAt <= ttl;
 
-  async function read<T>(key: string): Promise<T | null> {
+  async function read<T>(key: string, ttl = opts.ttlMs): Promise<T | null> {
     try {
       const hit = await opts.cache.get(key);
-      return fresh(hit) ? (hit!.value as T) : null;
+      return fresh(hit, ttl) ? (hit!.value as T) : null;
     } catch (error) {
       opts.log?.(error);
       return null;
@@ -50,19 +59,29 @@ export function cachedJacobs(
     }
   }
 
+  // m² mínimo fuera de la llave: se filtra después, y así más fichas comparten la búsqueda.
+  const searchKey = (input: BuscarAnunciosIn) => {
+    const filtros = { ...input.filtros, max_price: bucket(input.filtros.max_price), min_m2: null };
+    const key = [
+      "buscar",
+      input.portal,
+      plain(input.colonia),
+      plain(input.alcaldia ?? ""),
+      filtros.max_price,
+      filtros.beds ?? "",
+      filtros.baths ?? "",
+    ].join("|");
+    return { key, filtros };
+  };
+
   return {
+    /** La búsqueda ya está guardada y vigente: repetirla no cuesta. */
+    async hasSearch(input: BuscarAnunciosIn) {
+      return (await read(searchKey(input).key)) !== null;
+    },
+
     async buscarAnuncios(input: BuscarAnunciosIn) {
-      // m² mínimo fuera de la llave: se filtra después, y así más fichas comparten la búsqueda.
-      const filtros = { ...input.filtros, max_price: bucket(input.filtros.max_price), min_m2: null };
-      const key = [
-        "buscar",
-        input.portal,
-        plain(input.colonia),
-        plain(input.alcaldia ?? ""),
-        filtros.max_price,
-        filtros.beds ?? "",
-        filtros.baths ?? "",
-      ].join("|");
+      const { key, filtros } = searchKey(input);
       const hit = await read<BuscarAnunciosOut>(key);
       if (hit) return { ...hit, costo_usd: 0 };
       const out = await jacobs.buscarAnuncios({ ...input, filtros });
@@ -72,7 +91,7 @@ export function cachedJacobs(
 
     async leerAnuncio(input) {
       const key = `leer|${input.url}`;
-      const hit = await read<LeerAnuncioOut>(key);
+      const hit = await read<LeerAnuncioOut>(key, opts.readTtlMs ?? opts.ttlMs);
       if (hit) return { ...hit, costo_usd: 0 };
       const out = await jacobs.leerAnuncio(input);
       if (!("error" in out) && out.anuncio && !out.parcial) await write(key, out);

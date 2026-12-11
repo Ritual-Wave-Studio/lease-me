@@ -2,8 +2,8 @@
 // con los puertos de la misión. El buscador y el verificador comparten los anuncios
 // originales de Jacobs, por eso salen juntos de una sola función.
 import type { ChipFacts, ChipId, Criteria } from "@leaseme/shared";
-import type { JacobsAnuncio } from "../../agents/src/contrato-jacobs.ts";
-import { explorar, MAX_COLONIAS } from "../../agents/src/explorador.ts";
+import type { BuscarAnunciosIn, JacobsAnuncio } from "../../agents/src/contrato-jacobs.ts";
+import { explorar, MAX_COLONIAS, PORTALES_BASE } from "../../agents/src/explorador.ts";
 import type { ClienteJacobs } from "../../agents/src/jacobs.ts";
 import { completar } from "../../agents/src/lector.ts";
 import { verificar } from "../../agents/src/verificador.ts";
@@ -198,7 +198,8 @@ function median(values: number[]): number | null {
 }
 
 export function jacobsAgents(opts: {
-  jacobs: ClienteJacobs;
+  /** Con hasSearch (el caché delante), la misión sabe qué colonias ya están guardadas. */
+  jacobs: ClienteJacobs & { hasSearch?(input: BuscarAnunciosIn): Promise<boolean> };
   colonias: Colonia[];
   /** Facebook Marketplace como quinta fuente. */
   facebook?: boolean;
@@ -210,11 +211,30 @@ export function jacobsAgents(opts: {
 }): { source: ListingSource; verifier: Verifier } {
   const { jacobs } = opts;
   const originals = new Map<string, Original>();
+  const filtrosDe = (criteria: Criteria) => ({
+    max_price: Math.round(criteria.maxPrice * PRICE_MARGIN),
+    beds: criteria.beds,
+    baths: criteria.baths,
+    min_m2: criteria.minM2,
+  });
+  const hasSearch = jacobs.hasSearch?.bind(jacobs);
 
   const source: ListingSource = {
     label: `Jacobs (Inmuebles24, Vivanuncios y Pincali, con Lamudi y Trovit de reserva; ${opts.geocoder ? "ubicación por dirección cuando el anuncio la trae, si no" : "ubicación"} aproximada por colonia)`,
     maxColonias: opts.maxColonias ?? MAX_COLONIAS,
     colonias: () => opts.colonias,
+    ...(hasSearch
+      ? {
+          // Guardada si los portales base ya se buscaron con esta ficha (las reservas son aparte).
+          async isCached(colonia: Colonia, criteria: Criteria) {
+            const filtros = filtrosDe(criteria);
+            const hits = await Promise.all(
+              PORTALES_BASE.map((portal) => hasSearch({ colonia: colonia.name, alcaldia: colonia.alcaldia, portal, filtros })),
+            );
+            return hits.every(Boolean);
+          },
+        }
+      : {}),
 
     async search(colonia: Colonia, criteria: Criteria) {
       const found = await explorar(
@@ -223,12 +243,7 @@ export function jacobsAgents(opts: {
           jacobs,
           emitir: noop,
           facebook: opts.facebook ?? false,
-          filtros: {
-            max_price: Math.round(criteria.maxPrice * PRICE_MARGIN),
-            beds: criteria.beds,
-            baths: criteria.baths,
-            min_m2: criteria.minM2,
-          },
+          filtros: filtrosDe(criteria),
         },
       );
       if (found.anuncios.length === 0 && (found.jacobsCaido || found.topeDiario)) {

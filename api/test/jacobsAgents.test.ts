@@ -376,4 +376,25 @@ describe("jacobsAgents · ubicación", () => {
     expect(g.asked).toHaveLength(3);
     for (const item of items) expect(meters(item.listing, ROMA)).toBeLessThan(400);
   });
+
+  it("isCached: la colonia está guardada si los tres portales base ya se buscaron con esa ficha", async () => {
+    const asked: string[] = [];
+    const base = fake({ byPortal: {} }).jacobs;
+    const jacobs = {
+      ...base,
+      hasSearch: async (i: { portal: string; colonia: string; filtros: { max_price: number } }) => {
+        asked.push(`${i.portal}|${i.colonia}|${i.filtros.max_price}`);
+        return i.colonia === "Roma Norte";
+      },
+    };
+    const { source } = jacobsAgents({ jacobs, colonias: [ROMA] });
+    expect(await source.isCached!(ROMA, criteria)).toBe(true);
+    expect(asked).toEqual(["inmuebles24", "vivanuncios", "pincali"].map((p) => `${p}|Roma Norte|${Math.round(criteria.maxPrice * 1.5)}`));
+    expect(await source.isCached!({ ...ROMA, name: "Otra" }, criteria)).toBe(false);
+  });
+
+  it("sin caché delante del investigador, no hay isCached", () => {
+    const { source } = jacobsAgents({ jacobs: fake({ byPortal: {} }).jacobs, colonias: [ROMA] });
+    expect(source.isCached).toBeUndefined();
+  });
 });

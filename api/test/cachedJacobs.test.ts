@@ -109,4 +109,29 @@ describe("cachedJacobs", () => {
     expect("error" in out).toBe(false);
     expect(calls.buscar).toBe(1);
   });
+
+  it("hasSearch dice si una búsqueda ya está guardada y vigente, sin pagar", async () => {
+    const { jacobs, calls } = fakeJacobs();
+    let clock = 0;
+    const cached = cachedJacobs(jacobs, { cache: memoryCache(), ttlMs: 3 * DAY, now: () => clock });
+    expect(await cached.hasSearch(query())).toBe(false);
+    await cached.buscarAnuncios(query());
+    expect(await cached.hasSearch(query({ filtros: { max_price: 25000, beds: 2, baths: 1, min_m2: 60 } }))).toBe(true);
+    clock = 4 * DAY;
+    expect(await cached.hasSearch(query())).toBe(false);
+    expect(calls.buscar).toBe(1);
+  });
+
+  it("las lecturas de anuncio pueden durar más que las búsquedas (readTtlMs)", async () => {
+    const { jacobs, calls } = fakeJacobs();
+    let clock = 0;
+    const c = cachedJacobs(jacobs, { cache: memoryCache(), ttlMs: 7 * DAY, readTtlMs: 14 * DAY, now: () => clock });
+    await c.leerAnuncio({ url: "https://example.com/a", portal: "inmuebles24" });
+    await c.buscarAnuncios(query());
+    clock = 10 * DAY;
+    await c.leerAnuncio({ url: "https://example.com/a", portal: "inmuebles24" });
+    await c.buscarAnuncios(query());
+    expect(calls.leer).toBe(1);
+    expect(calls.buscar).toBe(2);
+  });
 });

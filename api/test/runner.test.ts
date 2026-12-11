@@ -367,6 +367,57 @@ describe("runMission", () => {
     expect(searched.sort()).toEqual(["Movida", "Narvarte Poniente"]);
   });
 
+  describe("primero lo guardado", () => {
+    const A: Colonia = { ...NARVARTE, name: "A" };
+    const B: Colonia = { ...NARVARTE, name: "B", lng: -99.161 };
+    const C: Colonia = { ...NARVARTE, name: "C", lng: -99.159 };
+    function cachedSetup(perColonia: Record<string, number>, cached: string[], crit = criteria) {
+      const searched: string[] = [];
+      const store = memoryStore();
+      const deps: MissionDeps = {
+        store,
+        source: {
+          label: "con caché",
+          maxColonias: 1,
+          colonias: () => [A, B, C],
+          isCached: async (c) => cached.includes(c.name),
+          search: async (c) => {
+            searched.push(c.name);
+            return Array.from({ length: perColonia[c.name] ?? 0 }, (_, i) => sample({ id: `${c.name}-${i}`, colonia: c.name }));
+          },
+        },
+        routes: { label: "fijo", route: async (q) => (q.mode === "car" ? { minutes: carMinutes(q), freeFlowMinutes: 20 } : { minutes: 12 }) },
+        pois: { label: "fijo", near: async (points) => points.map(() => [poi]) },
+        zones: { zones: async () => zones },
+      };
+      const record = { missionId: "c1", anchors, criteria: crit };
+      store.create(record);
+      return { run: () => runMission(deps, record).then(() => store.events("c1")), searched };
+    }
+
+    it("si lo guardado alcanza, trae todo lo guardado de la zona y no busca colonias nuevas", async () => {
+      const { run, searched } = cachedSetup({ A: 15, B: 15, C: 5 }, ["A", "B"]);
+      const events = await run();
+      expect(searched.sort()).toEqual(["A", "B"]);
+      expect(ofType(events, "card_ready")).toHaveLength(30);
+    });
+
+    it("si lo guardado no alcanza, busca además colonias nuevas hasta el tope", async () => {
+      const { run, searched } = cachedSetup({ A: 5, B: 5, C: 5 }, ["A"]);
+      await run();
+      expect(searched).toEqual(["A", "B"]);
+    });
+
+    it("con buscar otras, busca colonias nuevas y no repite lo que ya vio", async () => {
+      const seenOnes = Array.from({ length: 25 }, (_, i) => `A-${i}`);
+      const { run, searched } = cachedSetup({ A: 25, B: 3 }, ["A"], { ...criteria, more: true, excludeListingIds: seenOnes });
+      const events = await run();
+      expect(searched).toEqual(["A", "B"]);
+      const ids = ofType(events, "card_ready").map((e) => e.payload.card.listing.id);
+      expect(ids.sort()).toEqual(["B-0", "B-1", "B-2"]);
+    });
+  });
+
   it("con detalle bajo demanda no lee páginas en la misión; las lee al pedir el detalle de una carta", async () => {
     const item = sample({ lat: 19.39 });
     const seen: string[][] = [];

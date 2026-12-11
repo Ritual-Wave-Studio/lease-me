@@ -32,9 +32,13 @@ import { buildCard, chipFacts, CHIP_LABEL } from "./card";
 import { verify } from "./verify";
 
 const RETURN_DEPART_AT = "18:30";
-const DEFAULT_MAX_CANDIDATES = 60;
+const DEFAULT_MAX_CANDIDATES = 150;
+/** Si lo guardado da al menos esto, no se buscan colonias nuevas (salvo "buscar otras"). */
+const ENOUGH_FROM_CACHE = 20;
+/** Pasado este número de eventos ya no se espera entre uno y otro: con 100 cartas sería eterno. */
+const PACED_EVENTS = 150;
 /** Cartas que se entregan por zona: las de mejor match. */
-const DEFAULT_MAX_PER_ZONE = 20;
+const DEFAULT_MAX_PER_ZONE = 50;
 const DEFAULT_TIMEOUT_MS = 120_000;
 
 export interface MissionDeps {
@@ -125,7 +129,7 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
     store.append({ missionId, seq, at: Math.max(0, now() - startedAt), ...body } as MissionEvent);
   };
   const emit = async (body: EventBody) => {
-    await deps.pace?.();
+    if (seq < PACED_EVENTS) await deps.pace?.();
     if (ended) throw new Error("La misión ya terminó"); // venció el plazo: se abandona el trabajo
     append(body);
   };
@@ -148,7 +152,15 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
     const byPriority = (list: Colonia[]) => [...list].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
     const goldColonias = byPriority(all.filter((c) => inMultiPolygon(c, zones.gold)));
     const blueColonias = byPriority(all.filter((c) => !inMultiPolygon(c, zones.gold) && inMultiPolygon(c, zones.blue)));
-    const colonias = interleave([goldColonias, blueColonias]).slice(0, source.maxColonias ?? all.length);
+    const ordered = interleave([goldColonias, blueColonias]);
+    const limit = source.maxColonias ?? all.length;
+    // Primero todo lo guardado de la zona (no cuesta); las colonias nuevas, hasta el tope.
+    const cachedFlags = source.isCached
+      ? await Promise.all(ordered.map((c) => source.isCached!(c, criteria).catch(() => false)))
+      : ordered.map(() => false);
+    const cachedColonias = ordered.filter((_, i) => cachedFlags[i]);
+    const freshColonias = ordered.filter((_, i) => !cachedFlags[i]).slice(0, limit);
+    const colonias = source.isCached ? [...cachedColonias, ...freshColonias] : ordered.slice(0, limit);
     await emit({ agent: "orchestrator", type: "mission_started", payload: { colonias: colonias.map((c) => c.name) } });
     if (colonias.length === 0) {
       await status("orchestrator", "done", 0, "Tus zonas no tocan ninguna colonia donde sé buscar. Prueba subir el trayecto máximo o mover un lugar.");
@@ -160,16 +172,24 @@ export async function runMission(deps: MissionDeps, record: MissionRecord): Prom
     // Explorador: lee todo lo de cada colonia y se queda con lo que cumple lo básico.
     await status("explorer", "working", 0, `Buscando en ${plural(colonias.length, "colonia", "colonias")}. Fuente: ${source.label}.`);
     // Un portal puede devolver el mismo anuncio al buscar en dos colonias vecinas: cuenta una vez.
-    const seen = new Set<string>();
-    const byColonia = (await Promise.all(colonias.map((colonia) => source.search(colonia, criteria)))).map((group) =>
-      group.filter((item) => !seen.has(item.listing.id) && seen.add(item.listing.id)),
-    );
-    const read = byColonia.flat();
+    // Lo que el usuario ya vio cuenta como visto desde el principio.
+    const seen = new Set<string>(criteria.excludeListingIds ?? []);
     const fits = (item: SourceListing) =>
       item.listing.beds >= criteria.beds &&
       item.listing.baths >= criteria.baths &&
       item.listing.m2 >= criteria.minM2 &&
       comparablePrice(item.listing) <= criteria.maxPrice;
+    const searchAll = async (list: Colonia[]) =>
+      (await Promise.all(list.map((colonia) => source.search(colonia, criteria)))).map((group) =>
+        group.filter((item) => !seen.has(item.listing.id) && seen.add(item.listing.id)),
+      );
+    let byColonia = await searchAll(source.isCached ? cachedColonias : colonias);
+    if (source.isCached) {
+      const fromCache = byColonia.flat().filter(fits).length;
+      // Solo se paga por colonias nuevas si lo guardado no alcanza o si el usuario pidió otras.
+      if (criteria.more || fromCache < ENOUGH_FROM_CACHE) byColonia = [...byColonia, ...(await searchAll(freshColonias))];
+    }
+    const read = byColonia.flat();
     const fitting = interleave(byColonia.map((group) => group.filter(fits)));
     const candidates = fitting.slice(0, deps.maxCandidates ?? DEFAULT_MAX_CANDIDATES);
     for (const [i, item] of candidates.entries()) {

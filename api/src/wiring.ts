@@ -37,14 +37,14 @@ export function listingAgents(env: Env): {
     return { source: catalog, timeoutMs: timeout > 0 ? timeout : 120_000 };
   }
   const client = crearClienteJacobs({ url: env.JACOBS_MCP_URL, token: env.JACOBS_MCP_TOKEN });
-  // Una búsqueda de colonia y portal se paga una vez y se reutiliza mientras siga vigente (3 días por omisión).
-  const days = env.LISTINGS_CACHE_DAYS === undefined ? 3 : Number(env.LISTINGS_CACHE_DAYS);
+  // Una búsqueda de colonia y portal se paga una vez y se reutiliza mientras siga vigente (7 días por omisión).
+  const days = env.LISTINGS_CACHE_DAYS === undefined ? 7 : Number(env.LISTINGS_CACHE_DAYS);
   const cached = days > 0;
   // Con la llave de servidor de Supabase, el caché sobrevive a los despliegues.
   const persisted =
     env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY ? supabaseCache({ url: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_KEY }) : undefined;
   const jacobs = cached
-    ? cachedJacobs(client, { cache: persisted ?? memoryCache(), ttlMs: days * 86_400_000, log: (m) => console.warn(m) })
+    ? cachedJacobs(client, { cache: persisted ?? memoryCache(), ttlMs: days * 86_400_000, readTtlMs: days * 2 * 86_400_000, log: (m) => console.warn(m) })
     : client;
   const agents = jacobsAgents({
     jacobs,

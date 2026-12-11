@@ -53,6 +53,10 @@ export interface Criteria {
   chips: Record<ChipId, ChipState>;
   /** No buscar en colonias del 10 % con más delitos violentos. Apagado si no viene. */
   avoidHighCrime?: boolean;
+  /** "Buscar otras": busca colonias nuevas aunque lo guardado alcance. */
+  more?: boolean;
+  /** Anuncios que el usuario ya vio: no se vuelven a ofrecer. */
+  excludeListingIds?: string[];
 }
 
 export interface Listing {
