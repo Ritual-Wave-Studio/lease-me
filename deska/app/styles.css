@@ -1,0 +1,16 @@
+:root {
+  --violet: #5b3df5;
+  --ink: var(--deska-text, #111);
+  --bg: var(--deska-bg, #fff);
+  --bar: 40px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 13px/1.4 var(--deska-font-ui, system-ui, sans-serif); }
+.top { position: fixed; inset: 0 0 auto 0; height: var(--bar); display: flex; align-items: center; gap: 8px; padding: 0 10px; border-bottom: 2px solid var(--ink); }
+.brand { color: var(--violet); font-size: 15px; letter-spacing: -0.01em; }
+.status { flex: 1; opacity: 0.75; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.top button { font: inherit; color: inherit; background: transparent; border: 2px solid var(--ink); border-radius: 8px; padding: 3px 10px; cursor: pointer; }
+.top button:hover { background: var(--violet); color: #fff; border-color: var(--violet); }
+/* Deska dibuja la web encima de esta caja: necesita un tamaño real. */
+.app { position: fixed; inset: var(--bar) 0 0 0; }

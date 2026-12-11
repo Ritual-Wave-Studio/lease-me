@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "leaseme-buscador",
+  "name": "Leaseme",
+  "version": "0.1.0",
+  "description": "Encuentra depa en renta en CDMX según tus trayectos: zona dorada en el mapa, cartas con match, duelo y mensaje al arrendador.",
+  "author": "Leaseme",
+  "color": "#5b3df5",
+  "category": "productivity",
+  "permissions": [
+    "open-url"
+  ],
+  "embeds": [
+    "web-production-47526042.up.railway.app"
+  ],
+  "signedInEmbeds": true,
+  "sdk": 8,
+  "contributes": {
+    "panel": {
+      "entry": "index.html",
+      "size": { "width": 1280, "height": 820 }
+    }
+  },
+  "goesWith": [
+    "terminal"
+  ]
+}

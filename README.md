@@ -24,6 +24,15 @@ Recorrido sugerido:
 
 Las misiones viven en memoria: un redespliegue las borra.
 
+## Úsalo dentro de Deska
+
+Leaseme vive en Deska como dos community panels, porque Deska no deja que un panel con acciones para agentes use red ni muestre otras páginas:
+
+- **Leaseme** (`deska/app/`): la app completa dentro de un panel. Lugares, mapa, misión, cartas, duelo y expediente.
+- **Mis depas** (`deska/panel/`): el tablero de candidatos. Otros agentes en Deska usan sus acciones: `add_candidate`, `mark_candidate`, `add_visit` y `read_shortlist`.
+
+Para instalarlos, en Deska abre Marketplace › *Yours* › *My panels* › *Create a panel* › *Load a folder* y elige `deska/app/`. Repite con `deska/panel/`. Los detalles están en `deska/README.md`.
+
 ## Qué hay en este repo
 
 | Carpeta | Qué es |
@@ -32,7 +41,7 @@ Las misiones viven en memoria: un redespliegue las borra.
 | `shared/` | Tipos del contrato entre front y API, y las reglas puras (match, tráfico, mediana, zonas, costo de entrada). Lo usan los dos lados. |
 | `fixtures/` | Una misión grabada con datos inventados, para que el front funcione sin API. |
 | `api/` | La API (Node, TypeScript, Fastify): zonas, misiones, eventos en vivo y repetición. Dentro, `api/agents/` (los agentes que leen portales) y `api/mcp/` (conector MCP para usar Leaseme desde un asistente). |
-| `deska/` | Panel "Mis depas" para Deska y el script que lleva las cartas de una misión al panel. Ver `deska/README.md`. |
+| `deska/` | Los dos paneles de Deska: `app/` (Leaseme completo) y `panel/` (Mis depas, con acciones para agentes), y el script que lleva las cartas de una misión a Mis depas. Ver `deska/README.md`. |
 | `docs/` | Spec y plan de implementación. |
 
 ## Cómo correrlo
