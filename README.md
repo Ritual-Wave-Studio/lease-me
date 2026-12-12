@@ -8,7 +8,7 @@ Proyecto del Deskathon 2026.
 
 ## Pruébalo
 
-- App: https://web-production-47526042.up.railway.app
+- App: https://leaseme.ritualwavestudio.com
 - API: https://api-production-4184440d.up.railway.app
 
 Si la app pide iniciar sesión, los jueces tienen una cuenta propia; sus datos se entregan aparte y no están en este repo.
