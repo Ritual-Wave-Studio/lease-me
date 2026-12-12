@@ -24,6 +24,10 @@ test("el panel Leaseme cumple las reglas de Deska para mostrar la web", () => {
   assert.ok(width >= 900 && width <= 4000 && height >= 600 && height <= 4000);
 });
 
+test("el panel usa el dominio propio de Leaseme", () => {
+  assert.equal(APP_HOST, "leaseme.ritualwavestudio.com");
+});
+
 test("appUrl apunta a la web por https en el host declarado y marca que viene de Deska", () => {
   const url = new URL(appUrl());
   assert.equal(url.protocol, "https:");
