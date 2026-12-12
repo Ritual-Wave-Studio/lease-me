@@ -1,5 +1,5 @@
 // Dirección de la web de Leaseme que el panel muestra con deska.embed.
-export const APP_HOST = "web-production-47526042.up.railway.app";
+export const APP_HOST = "leaseme.ritualwavestudio.com";
 
 /** La web, marcada con ?desde=deska para que sepa que vive dentro de un panel. */
 export function appUrl() {
